@@ -122,6 +122,8 @@ canvas{display:block;max-width:100vw;max-height:100dvh;}
 @media(min-width:900px) and (hover:hover){#ctrl.on{display:none;}}
 </style>
 <link rel="stylesheet" href="assets/visual-upgrade.css">
+<script src="assets/play-core.js"></script>
+<script src="assets/game-art.js"></script>
 </head>
 <body class="miles-game">
 <div id="wrap"><canvas id="cv"></canvas></div>
@@ -262,8 +264,10 @@ const EPILOGUE_LOSE=`<p>The trip ends short of New Orleans — the tank dry, or 
 /* ════════════════════ ENGINE ════════════════════ */
 const VW=480,VH=720;
 const cv=document.getElementById('cv'),c=cv.getContext('2d');
-cv.width=VW;cv.height=VH;
 function fit(){const s=Math.min(innerWidth/VW,innerHeight/VH);
+  const ratio=Math.min(2,Math.max(1,(window.devicePixelRatio||1)*s));
+  cv.width=Math.round(VW*ratio);cv.height=Math.round(VH*ratio);
+  c.setTransform(cv.width/VW,0,0,cv.height/VH,0,0);c.imageSmoothingEnabled=true;
   cv.style.width=(VW*s)+'px';cv.style.height=(VH*s)+'px';}
 addEventListener('resize',fit);fit();
 
@@ -974,6 +978,11 @@ function render(){
   for(let y=-64+((roadScroll*1.0)%96);y<VH;y+=96){
     c.beginPath();c.moveTo(ROAD_L+6,y);
     c.quadraticCurveTo((ROAD_L+ROAD_R)/2,y+5,ROAD_R-6,y);c.stroke();}
+  // Fine edge wear and tire lines; visual only.
+  c.strokeStyle=night?'rgba(167,170,175,.07)':'rgba(20,26,24,.12)';c.lineWidth=1;
+  for (const xx of [ROAD_L+36,ROAD_L+76,ROAD_R-36,ROAD_R-76]) {
+    c.beginPath();c.moveTo(xx,0);c.lineTo(xx,VH);c.stroke();
+  }
   // center dashes
   c.fillStyle=night?'rgba(232,220,160,0.55)':'#E8DCA0';
   for(let y=-64+roadScroll;y<VH;y+=64){if(Math.floor((y-roadScroll)/64+dist)%5!==2)c.fillRect((ROAD_L+ROAD_R)/2-3,y,6,30);}
@@ -1063,6 +1072,13 @@ function car(x,y,col,col2,night,player){
     const tilt=Math.max(-0.06,Math.min(0.06,carV*0.012));
     const sway=Math.sin(tick*0.11)*(speed>4?0.8:0);
     c.translate(x+19,y+32+sway);c.rotate(tilt);c.translate(-(x+19),-(y+32+sway));
+  }
+  // Painted period cars, matching existing logical vehicle bounds.
+  const artName=player?'buick':(['blueCar','greenCar','creamCar'][Math.abs([...col].reduce((n,ch)=>n+ch.charCodeAt(0),0))%3]);
+  if(HistoryArt.draw(c,artName,x-3,y-3,44,69)){
+    if(player){c.fillStyle=night?'#fff5c5':'#f1dec0';c.fillRect(x+7,y-2,6,3);c.fillRect(x+25,y-2,6,3);
+      c.fillStyle='#d94d40';c.fillRect(x+7,y+60,6,3);c.fillRect(x+25,y+60,6,3);}
+    c.restore();return;
   }
   // whitewall tires peeking
   c.fillStyle='#181818';
@@ -1340,6 +1356,10 @@ function building(x,y,w,night){
   const lit=w.listed;
   const duskish=night||clock>17.5*60;
   c.fillStyle='rgba(0,0,0,0.3)';c.fillRect(x+4,y+34,86,8);
+  // Original guide state and stop type; the painting is interpretation, not a source image.
+  const facade={gas:'station',food:'diner',motel:'motel'}[w.kind];
+  const rendered=facade&&HistoryArt.draw(c,facade,x-3,y-27,94,68);
+  if(!rendered){
   // walls
   c.fillStyle=night?'#20261E':(lit?'#5A6E52':'#6E665A');
   c.fillRect(x,y-8,88,44);
@@ -1383,6 +1403,7 @@ function building(x,y,w,night){
       c.fillStyle='#F2EBD8';c.fillRect(gx+2,y+22,5,6);
       c.fillStyle='#2A2018';c.fillRect(gx+3,y+16,3,4);}
   }
+  }
   // motel neon VACANCY at dusk/night
   if(w.kind==='motel'&&lit&&duskish){
     const nz=0.7+0.3*Math.sin(tick*0.12);
@@ -1407,8 +1428,18 @@ function building(x,y,w,night){
   c.strokeStyle='rgba(0,0,0,0.1)';c.lineWidth=3;
   c.beginPath();c.moveTo(ROAD_R-26,y+50);c.quadraticCurveTo(ROAD_R-10,y+30,ROAD_R-8,y+12);c.stroke();
 }
-function loop(){step();render();requestAnimationFrame(loop);}
-loop();
+let playLast=0,playDebt=0;
+function loop(ts){
+  requestAnimationFrame(loop);HistoryPlay.sync();
+  const now=ts||performance.now();const elapsed=playLast?Math.min(100,now-playLast):1000/60;playLast=now;
+  if(HistoryPlay.isPaused()){playDebt=0;return;}
+  playDebt+=elapsed;let steps=0;
+  while(playDebt>=1000/60&&steps<5){step();playDebt-=1000/60;steps++;}
+  if(steps>=5)playDebt=0;
+  if(steps||state==='title'){render();}
+}
+requestAnimationFrame(loop);
 </script>
+<script>HistoryPlay.configure({title:'Miles to Go · A Green Book Journey',active:()=>state==='drive',controls:[['← / → or A / D','Steer'],['↑ / W','Accelerate'],['↓ / S','Brake'],['Pull right','Brake to visit a stop'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>keys[k]=false);T.l=T.r=T.g=T.b=false;T.tx=null;},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
 </body>
 </html>

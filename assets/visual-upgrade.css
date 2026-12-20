@@ -216,3 +216,87 @@ button:not(:disabled) { transition: background .16s ease, border-color .16s ease
   }
   .history-library .card.featured .banner .title { font-size:clamp(2rem,3.5vw,3.2rem); max-width:65%; }
 }
+
+/* Live-play expansion: controller, archive table, and campaign operations. */
+.history-library .last-played { margin-top:12px;color:#e9c68c;text-decoration:none;font:700 12px/1.4 var(--ui-font);align-self:flex-start; }
+.history-library .last-played:hover { text-decoration:underline; }
+.history-pause { pointer-events:auto; cursor:pointer; display:inline-flex; justify-content:center; align-items:center;
+  font:800 16px/1 var(--ui-font); min-width:40px;min-height:38px;color:#fff0d1;border:1px solid #b9a16b;
+  border-radius:5px;background:#142622ed;box-shadow:0 4px 14px #0006; touch-action:manipulation; }
+.history-pause[hidden],.history-pause-layer[hidden] { display:none!important; }
+.history-pause:hover { background:#364d40; }
+.ball-game .history-pause,.miles-game .history-pause { position:fixed;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%); }
+.freedom-game .history-pause { min-width:34px;min-height:30px;padding:3px 6px; }
+.parrish-game #eraBar .history-pause { flex:none; }
+.history-pause-layer { position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+  background:#07100be8;backdrop-filter:blur(7px);padding:18px;overflow:auto;touch-action:pan-y;text-align:left; }
+.history-pause-card { color:#fff2d8;background:linear-gradient(145deg,#253a2e,#18241e);border:1px solid #9b885d;
+  border-radius:10px;max-width:440px;width:100%;padding:24px;box-shadow:0 20px 65px #0009; }
+.history-pause-card .pause-kicker { font:700 11px/1 var(--ui-font);text-transform:uppercase;letter-spacing:.16em;color:#e0bc79;margin-bottom:9px; }
+.history-pause-card h2 { font:700 clamp(24px,6vw,36px)/1.1 Georgia,serif;margin-bottom:18px; }
+.pause-controls { display:grid;grid-template-columns:minmax(92px,auto) 1fr;gap:10px 14px;font:400 13px/1.5 var(--ui-font);margin:0 0 22px; }
+.pause-controls dt { color:#f2d495;font-weight:700; }.pause-controls dd { margin:0;color:#ebe9dc; }
+.resume-game { width:100%;font:800 14px/1.3 var(--ui-font);padding:14px;background:#e3bb72;color:#18211a;border:0;border-radius:5px; }
+.pause-library { display:block;color:#e2d3b5;text-align:center;font:600 12px/1.4 var(--ui-font);margin-top:16px; }
+.history-paused * { animation-play-state:paused!important; }
+@media(max-width:400px){.ball-game .history-pause,.miles-game .history-pause{bottom:calc(107px + env(safe-area-inset-bottom));}}
+@media(max-height:520px) and (orientation:landscape){.history-pause-layer{align-items:flex-start;}.history-pause-card{padding:16px;margin:auto;}.pause-controls{gap:5px 10px;margin-bottom:12px;}}
+
+/* Sit Down is a real campaign operations table on wide screens. */
+.sit-game .wrap { max-width:1320px; }
+.sit-game .campaign-grid { display:grid;align-items:start;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr); }
+.sit-game .campaign-grid .panel { min-width:0;margin-bottom:0; }
+.sit-game .campaign-grid .campaign-status { grid-column:1/-1; }
+.sit-game .campaign-grid .campaign-roster { grid-column:1;grid-row:2; }
+.sit-game .campaign-grid #planPanel { grid-column:2;grid-row:2/span 2; }
+.sit-game .campaign-grid .campaign-bulletin { grid-column:1;grid-row:3; }
+.sit-game .campaign-status .minirow { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.sit-game .campaign-grid .roster { grid-template-columns:repeat(auto-fill,minmax(90px,1fr)); gap:9px; }
+.sit-game .panel .chip .face { background:radial-gradient(ellipse at 40% 25%,#666451,#282c25); }
+.sit-game .panel .chip.trained .face { background:radial-gradient(ellipse at 40% 20%,#6b7194,#3d405f); }
+.sit-game #planPanel .week-line { background:#e8dec8;border:1px solid #d0bfa1;padding:10px;border-radius:4px; }
+.sit-game #planPanel .pool { color:#8c302a;font-size:1.1rem; }
+.sit-game .action .spin button { min-width:40px; }
+.sit-game .bulletin .entry { background:#fffae9;border-radius:3px;padding:8px 10px; }
+@media(max-width:900px){.sit-game .campaign-grid{display:flex;flex-direction:column;}.sit-game .campaign-grid .panel{width:100%;}}
+
+/* Forgery: side-by-side claims put comparison at the center of play. */
+.forgery-game .wrap { max-width:1270px; }
+.forgery-game .scorebar { gap:12px; }
+.forgery-game #scorePanel:not(.hidden) { position:sticky;top:8px;z-index:5; }
+.forgery-game #gamePanel .cards { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px; }
+.forgery-game #gamePanel .doccard { min-height:190px; text-align:left;line-height:1.65;padding:46px 16px 18px;align-self:stretch; }
+.forgery-game #gamePanel .doccard .tab { width:auto;right:0;left:0;top:0;bottom:auto;height:31px;border:0;border-bottom:1px solid #c2b18d;justify-content:flex-start;padding:0 12px;font-size:.78rem; }
+.forgery-game #gamePanel .doccard .clip { display:none; }
+.forgery-game #gamePanel .doccard .verdict { z-index:2; }
+.forgery-game #gamePanel .doccard .verdict.true { color:#275d42; }
+.forgery-game #gamePanel .doccard .verdict.forg { color:#a3352c; }
+.forgery-game .casehead { color:#5c6a5b; }.forgery-game .casetitle { font-family:var(--ui-serif);font-size:clamp(1.4rem,3vw,2.1rem);letter-spacing:-.025em;text-transform:none; }
+.forgery-game .progress .pip { height:7px;border-radius:2px; }
+.forgery-game .wagerbox { padding:16px;border:1px solid #ccbca0; }
+.forgery-game .wagers button { min-height:56px;border-radius:4px; }
+@media(max-width:850px){.forgery-game #gamePanel .cards{grid-template-columns:1fr;}.forgery-game #gamePanel .doccard{min-height:0;padding:42px 14px 15px;}.forgery-game #scorePanel:not(.hidden){position:static;}}
+
+/* Against the Grain: evidence board as a physical investigator's work table. */
+.grain-game .wrap { max-width:1280px; }
+.grain-game #shelf .caseRow { grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr)); }
+.grain-game #case .paper { padding:clamp(14px,2.7vw,26px); }
+.grain-game #case .caseHead h2 { font-family:var(--ui-serif);font-size:clamp(1.7rem,3.7vw,2.4rem);letter-spacing:-.015em; }
+.grain-game #case .ptabs { gap:8px; }
+.grain-game #case .ptab { min-height:44px;flex:1; }
+.grain-game #board { min-height:300px;background:radial-gradient(ellipse at 45% 10%,#887653,#5c4e38 45%,#44392a);
+  box-shadow:0 12px 26px #0006,inset 0 0 42px #29221180; }
+.grain-game .cardGrid { grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));gap:14px; }
+.grain-game .ecard { min-height:120px;border-top:4px solid #baa77e;background:linear-gradient(155deg,#fffbed,#ecdfc4); }
+.grain-game .ecard.sel { box-shadow:0 0 0 3px #b0342a,0 10px 20px #0007; }
+.grain-game .thread { border-radius:4px; }
+.grain-game .docbody .print { color:#322d22;font-size:clamp(15px,1.8vw,17px);line-height:1.75; }
+.grain-game .dtab { min-height:38px; }
+@media(prefers-reduced-motion:no-preference) {
+  .forgery-game #gamePanel:not(.hidden) .doccard { animation:file-in .25s ease-out both; }
+  .forgery-game #gamePanel .doccard:nth-child(2){animation-delay:.06s}.forgery-game #gamePanel .doccard:nth-child(3){animation-delay:.12s}
+  .grain-game .ecard{animation:file-in .22s ease-out both;}
+  @keyframes file-in { from{opacity:.15;transform:translateY(7px)} to{opacity:1;transform:translateY(0)} }
+}
+
+.forgery-game #gamePanel .doccard{padding-bottom:42px}

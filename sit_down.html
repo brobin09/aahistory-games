@@ -153,6 +153,7 @@ h1 .sign{display:inline-block;background:var(--ink);color:var(--paper);padding:.
 button:focus-visible{outline:3px solid var(--mimeo);outline-offset:2px}
 </style>
 <link rel="stylesheet" href="assets/visual-upgrade.css">
+<script src="assets/play-core.js"></script>
 </head>
 <body class="paper-game sit-game">
 <div class="wrap">
@@ -179,8 +180,9 @@ button:focus-visible{outline:3px solid var(--mimeo);outline-offset:2px}
   </div>
 </div>
 
+<div class="campaign-grid">
 <!-- CAMPAIGN BOARD -->
-<section class="panel">
+<section class="panel campaign-status">
   <h2>Campaign Board <span style="float:right;font-family:'Special Elite',monospace;font-size:.8rem" id="weekTag">Week 1 of 14</span></h2>
   <div class="tugwrap">
     <div class="tuglabels"><span style="color:var(--red)">Movement Pressure</span><span>Merchants' Resolve</span></div>
@@ -200,7 +202,7 @@ button:focus-visible{outline:3px solid var(--mimeo);outline-offset:2px}
 </section>
 
 <!-- ROSTER -->
-<section class="panel">
+<section class="panel campaign-roster">
   <span class="stamp" style="color:var(--mimeo);border-color:var(--mimeo)">KEEP CURRENT</span>
   <h2>The Roster</h2>
   <div class="roster" id="roster"></div>
@@ -225,13 +227,15 @@ button:focus-visible{outline:3px solid var(--mimeo);outline-offset:2px}
 </section>
 
 <!-- BULLETIN -->
-<section class="panel">
+<section class="panel campaign-bulletin">
   <span class="stamp" style="color:var(--mimeo);border-color:var(--mimeo)">2ND COPY</span>
   <h2>Committee Bulletin</h2>
   <div class="bulletin" id="log">
     <div class="entry">The committee convenes in a church basement off Fayetteville Street. Folding chairs. A borrowed mimeograph machine. Eighteen students and a semester in front of you.</div>
   </div>
 </section>
+
+</div>
 
 <!-- NEWSPAPER OVERLAY -->
 <div class="overlay hidden" id="npOverlay">

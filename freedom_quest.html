@@ -288,6 +288,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:Geo
 }
 </style>
 <link rel="stylesheet" href="assets/visual-upgrade.css">
+<script src="assets/play-core.js"></script>
+<script src="assets/game-art.js"></script>
 </head>
 <body class="freedom-game">
 
@@ -405,7 +407,7 @@ function resizeCvs(){
   const w = wrap.clientWidth;
   const h = wrap.clientHeight;
   if(w < 10 || h < 10) return; // not laid out yet — skip
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = Math.min(2,window.devicePixelRatio || 1);
   VW = w;
   VH = h;
   CVS.width  = Math.round(w * dpr);
@@ -990,7 +992,8 @@ function stepGame(){
 
 function gameLoop(ts){
   requestAnimationFrame(gameLoop);
-  if(!CTX)return;
+  if(!CTX)return;HistoryPlay.sync();
+  if(HistoryPlay.isPaused()){_lastTime=ts||performance.now();_accumulator=0;return;}
   if(!_lastTime)_lastTime=ts||performance.now();
   const now=ts||performance.now();
   let frameTime=now-_lastTime;
@@ -1439,7 +1442,7 @@ function render(){
     c.globalAlpha=1;
     c.font='20px serif';c.textAlign='center';c.fillText(it.emoji,sx,sy+bob+7);
     c.fillStyle=opt?'rgba(200,170,240,0.9)':'rgba(240,221,176,0.85)';
-    c.font='7px Georgia,serif';c.fillText(it.label,sx,sy+bob+23);
+    c.font='bold 9px Arial,sans-serif';c.strokeStyle='rgba(12,17,15,.9)';c.lineWidth=2.5;c.strokeText(it.label,sx,sy+bob+23);c.fillText(it.label,sx,sy+bob+23);
     if(opt){c.fillStyle='rgba(180,140,255,0.9)';c.font='6px Georgia,serif';c.fillText('◆ BONUS LORE',sx,sy+bob-24);}
   });
   // enemies
@@ -1594,6 +1597,8 @@ function drawTile(c,t,sx,sy,col,row){
       const g=c.createLinearGradient(sx,sy,sx,sy+TS);
       g.addColorStop(0,'#476c36');g.addColorStop(.5,'#365a2f');g.addColorStop(1,'#29492b');
       c.fillStyle=g;c.fillRect(sx,sy,TS,TS);
+      HistoryArt.terrain(c,sx,sy,TS,seed);
+      if(seed%19===0)HistoryArt.draw(c,'reeds',sx+7,sy+8,18,23,{alpha:.55});
       // dappled light patches
       c.fillStyle='rgba(120,180,60,0.10)';
       c.fillRect(sx+(seed%20),sy+(seed%14),12,9);
@@ -1626,6 +1631,7 @@ function drawTile(c,t,sx,sy,col,row){
       break;}
     case FD:{
       c.fillStyle='#4a3520';c.fillRect(sx,sy,TS,TS);
+      if(HistoryArt.draw(c,'reeds',sx+6,sy+4,TS-12,TS-4))break;
       c.fillStyle='#2e5010';for(let i=0;i<4;i++)c.fillRect(sx+i*10+3,sy+4,3,TS-8);
       c.fillStyle='#3a6614';for(let i=0;i<4;i++)c.fillRect(sx+i*10+2,sy+4,2,4);
       break;}
@@ -1667,8 +1673,11 @@ function drawTile(c,t,sx,sy,col,row){
       c.fillStyle='rgba(200,235,255,0.5)';c.fillRect(sx+TS-14,sy+18+w2,8,1);
       break;}
     case TR:{
-      // Tree: layered canopy with highlight + trunk shadow
+      // Illustrated, shadowed tree sprites; original geometry remains the collision surface.
       c.fillStyle=TBASE[GR];c.fillRect(sx,sy,TS,TS);
+      HistoryArt.terrain(c,sx,sy,TS,seed);
+      HistoryArt.shadow(c,sx+TS/2,sy+TS-3,TS*.6,TS*.24,.35);
+      if(HistoryArt.draw(c,seed%4===0?'cypress':'oak',sx-4,sy-8,TS+8,TS+8))break;
       c.fillStyle='rgba(0,0,0,0.25)';c.beginPath();c.ellipse(sx+TS/2,sy+TS-6,TS/2-3,5,0,0,Math.PI*2);c.fill();
       c.fillStyle='#4a2f16';c.fillRect(sx+TS/2-4,sy+TS/2+2,8,TS/2-4);
       c.fillStyle='#5D3A1A';c.fillRect(sx+TS/2-4,sy+TS/2+2,3,TS/2-4);
@@ -1692,8 +1701,9 @@ function drawTile(c,t,sx,sy,col,row){
       for(let i=0;i<3;i++){c.beginPath();c.moveTo(sx,sy+i*(TS/3)+7);c.lineTo(sx+TS,sy+i*(TS/3)+7);c.stroke();}
       break;}
     case HO:{
-      // House/cabin: gradient roof, walls, warm windows
+      // House/cabin: authentic-looking, readable artwork.
       c.fillStyle=TBASE[GR];c.fillRect(sx,sy,TS,TS);
+      if(HistoryArt.draw(c,'cabin',sx-3,sy-3,TS+6,TS+4))break;
       c.fillStyle='#9e2020';c.fillRect(sx+4,sy+18,TS-8,TS-18);
       c.fillStyle='rgba(0,0,0,0.2)';c.fillRect(sx+4,sy+18,TS-8,3);
       const rg=c.createLinearGradient(sx,sy+2,sx,sy+20);
@@ -1809,6 +1819,12 @@ function drawPlayer(c,sx,sy){
   // shadow
   c.fillStyle='rgba(0,0,0,0.4)';c.beginPath();c.ellipse(sx+lean,sy+18,15,5,0,0,Math.PI*2);c.fill();
 
+  // Original historical avatar with directional illustrated frames and a subtle grounded gait.
+  if(tier===0&&HistoryArt.draw(c,['back','right','front','left'][pfacing],sx-18+lean,sy-39+bob,36,65)){
+    HistoryArt.ring(c,sx,sy+19,17,'#e4bf65',tick);
+    c.save();c.font='bold 10px Arial,sans-serif';c.textAlign='center';c.lineWidth=3;c.strokeStyle='#111';
+    c.strokeText('YOU',sx,sy-46+bob);c.fillStyle='#ffdf85';c.fillText('YOU',sx,sy-46+bob);c.restore();return;
+  }
   // legs — armored in tech tiers
   const ls=pmoving?Math.sin(tick*0.28)*10:0;
   const legCol=tier>=1?'#37474F':'#4E342E';
@@ -1827,7 +1843,10 @@ function drawPlayer(c,sx,sy){
     const armCol=tier>=2?'#2A1A3E':'#1A2C3E';
     const plateCol=tier>=2?'#3D2A56':'#243D52';
     const enCol=tier>=2?'#B388FF':'#40C4FF';
-    c.fillStyle=armCol;c.fillRect(sx-12+lean,sy-14+bob,24,21);
+    const armor=c.createLinearGradient(sx-12+lean,sy-14+bob,sx+12+lean,sy+7+bob);
+    armor.addColorStop(0,plateCol);armor.addColorStop(.5,armCol);armor.addColorStop(1,'#111927');
+    c.fillStyle=armor;c.fillRect(sx-12+lean,sy-14+bob,24,21);
+    c.strokeStyle='rgba(190,225,255,.26)';c.lineWidth=1;c.strokeRect(sx-11+lean,sy-13+bob,22,19);
     c.fillStyle=plateCol;c.fillRect(sx-12+lean,sy-14+bob,24,7);      // chest plate
     c.fillStyle=plateCol;c.fillRect(sx-11+lean,sy-4+bob,10,10);c.fillRect(sx+1+lean,sy-4+bob,10,10);
     // glowing core + energy lines
@@ -2643,5 +2662,6 @@ document.addEventListener('keydown', e=>{
   window.addEventListener('mouseup',   ()=>{ if(active) resetStick(); });
 })();
 </script>
+<script>HistoryPlay.configure({title:'Freedom Quest',active:()=>document.getElementById('game').style.display==='flex'&&!gameOver&&!won&&!dlgOpen&&!quizOpen&&!transitioning,controls:[['WASD / arrows','Move'],['Space / Z','Sword'],['E / Enter','Talk'],['X','Take'],['M','Map'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>ku(k));},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
 </body>
 </html>

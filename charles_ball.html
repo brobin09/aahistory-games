@@ -103,6 +103,8 @@ canvas{display:block;max-width:100vw;max-height:100dvh;}
 @keyframes rot{0%,100%{transform:rotate(0)}50%{transform:rotate(90deg)}}
 </style>
 <link rel="stylesheet" href="assets/visual-upgrade.css">
+<script src="assets/play-core.js"></script>
+<script src="assets/game-art.js"></script>
 </head>
 <body class="ball-game">
 <div id="wrap"><canvas id="cv"></canvas></div>
@@ -656,8 +658,10 @@ const DAY_LEN=3*60;              /* daylight lasts 3 seconds — be hidden or be
 const EXPOSE_MAX=54;             /* ~0.9s caught in the open before a hand closes on you */
 const ADREN_MAX=380;             /* ticks of fear-speed on an empty belly */
 const cv=document.getElementById('cv'),c=cv.getContext('2d');
-cv.width=VW;cv.height=VH;
 function fit(){const s=Math.min(innerWidth/VW,innerHeight/VH);
+  const ratio=Math.min(2,Math.max(1,(window.devicePixelRatio||1)*s));
+  cv.width=Math.round(VW*ratio);cv.height=Math.round(VH*ratio);
+  c.setTransform(cv.width/VW,0,0,cv.height/VH,0,0);c.imageSmoothingEnabled=true;
   cv.style.width=(VW*s)+'px';cv.style.height=(VH*s)+'px';}
 addEventListener('resize',fit);fit();
 addEventListener('pointerdown',()=>{try{window.focus();}catch(e){}initAudio();});
@@ -1312,6 +1316,8 @@ function burst(x,y,col){for(let i=0;i<8;i++)pfx.push({x,y,vx:(Math.random()-.5)*
 /* ════════════════ RENDER ════════════════ */
 const hash=(x,y)=>((x*73856093)^(y*19349663))>>>0;
 function drawCabin(sx,sy,occupied){
+  HistoryArt.shadow(c,sx+17,sy+31,24,6,.38);
+  if(HistoryArt.draw(c,'cabin',sx-10,sy-10,55,44))return;
   // shadow
   c.fillStyle='rgba(0,0,0,0.4)';c.beginPath();c.ellipse(sx+17,sy+30,20,5,0,0,Math.PI*2);c.fill();
   // walls (log courses)
@@ -1334,6 +1340,8 @@ function drawCabin(sx,sy,occupied){
   c.beginPath();c.moveTo(sx+3,sy+13);c.lineTo(sx+3,sy+20);c.stroke();
 }
 function drawBarn(sx,sy,occupied){
+  HistoryArt.shadow(c,sx+17,sy+31,24,6,.38);
+  if(HistoryArt.draw(c,'barn',sx-12,sy-12,59,48))return;
   c.fillStyle='rgba(0,0,0,0.4)';c.beginPath();c.ellipse(sx+17,sy+32,24,6,0,0,Math.PI*2);c.fill();
   // body
   c.fillStyle='#42281E';c.fillRect(sx-8,sy+6,50,26);
@@ -1351,6 +1359,8 @@ function drawBarn(sx,sy,occupied){
   c.fillStyle='rgba(214,178,94,0.5)';c.fillRect(sx+14,sy+1,6,3);
 }
 function drawHollow(sx,sy,occupied){
+  HistoryArt.shadow(c,sx+17,sy+31,24,6,.38);
+  if(HistoryArt.draw(c,'hollow',sx-7,sy-15,49,49))return;
   c.fillStyle='rgba(0,0,0,0.4)';c.beginPath();c.ellipse(sx+17,sy+30,17,5,0,0,Math.PI*2);c.fill();
   // great trunk
   c.fillStyle='#241A10';c.beginPath();
@@ -1388,7 +1398,9 @@ function render(){
       c.fillStyle='rgba(178,190,145,.075)';
       for(let j=0;j<3;j++)c.fillRect(sx+((h+j*13)%29+29)%29,sy+((h+j*17)%29+29)%29,2,1);
       
-      if(r===0){c.fillStyle='rgba(255,255,255,0.035)';c.beginPath();c.arc(sx+(h%23),sy+((h>>5)%23)+6,2,0,Math.PI*2);c.fill();}
+      HistoryArt.terrain(c,sx,sy,TS,h);
+      if(r===0 && HistoryArt.draw(c,'rocks',sx+9,sy+16,17,12,{alpha:.72})){}
+      else if(r===0){c.fillStyle='rgba(255,255,255,0.035)';c.beginPath();c.arc(sx+(h%23),sy+((h>>5)%23)+6,2,0,Math.PI*2);c.fill();}
       else if(r===1){c.strokeStyle='rgba(70,95,60,0.35)';c.lineWidth=1;
         const gx=sx+8+(h%16),gy=sy+22+((h>>4)%8);
         c.beginPath();c.moveTo(gx,gy);c.lineTo(gx-2,gy-5);c.moveTo(gx,gy);c.lineTo(gx+2,gy-4);c.stroke();}
@@ -1416,12 +1428,17 @@ function render(){
       for(let k=0;k<5;k++){const gx=sx+4+k*7;
         c.moveTo(gx,sy+TS-3);c.lineTo(gx+sw,sy+8+((k*5+x)%7));}
       c.stroke();
+      HistoryArt.draw(c,'reeds',sx+3,sy+4,TS-6,TS-2,{alpha:.70});
       // seed heads catch the moon
       if(h%7===0){c.fillStyle='rgba(214,200,140,0.18)';
         c.fillRect(sx+6+(h%18),sy+8+sw,2,2);}}
     else if(t==='#'){
       c.fillStyle=pal.gnd2;c.fillRect(sx,sy,TS,TS);
       const sway=Math.sin(tick*0.015+h)*1.2;
+      HistoryArt.terrain(c,sx,sy,TS,h);
+      HistoryArt.shadow(c,sx+TS*.55,sy+TS*.86,TS*.61,TS*.25,.4);
+      const treeName=h%5===0?'cypress':'oak', treeH=TS*(1.2+(h%3)*.08);
+      if(HistoryArt.draw(c,treeName,sx-4+sway,sy+TS-treeH,TS+8,treeH))continue;
       // trunk shadow
       c.fillStyle='rgba(0,0,0,0.3)';c.beginPath();c.ellipse(sx+TS/2,sy+TS/2+9,11,4,0,0,Math.PI*2);c.fill();
       // canopy — dark base, mid layer, moonlit rim
@@ -1439,6 +1456,8 @@ function render(){
     else if(t==='T'){
       c.fillStyle=`rgba(0,0,0,${0.05+jig})`;c.fillRect(sx,sy,TS,TS);
       const sway=Math.sin(tick*0.015+h)*1.4;
+      HistoryArt.terrain(c,sx,sy,TS,h);
+      if(HistoryArt.draw(c,h%4===0?'cypress':'oak',sx-4+sway,sy-12,TS+8,TS+12,{alpha:.72}))continue;
       c.fillStyle=pal.canopy;c.globalAlpha=0.85;
       c.beginPath();c.arc(sx+TS/2+sway*0.5,sy+TS/2,18,0,Math.PI*2);c.fill();
       c.globalAlpha=0.35;c.fillStyle='rgba(200,220,255,0.15)';
@@ -1512,12 +1531,15 @@ function render(){
         c.fillStyle=`rgba(255,220,140,${gl})`;c.beginPath();c.arc(sx+10,sy-6,3,0,Math.PI*2);c.fill();}
       return;}
     c.fillStyle='rgba(0,0,0,0.35)';c.beginPath();c.ellipse(sx+9,sy+22,8,3,0,0,Math.PI*2);c.fill();
+    const sprite=n.kind==='white'?null:'man';
+    if(!sprite||!HistoryArt.draw(c,sprite,sx-4,sy-20,27,43)){
     const coat=n.kind==='white'?'#5A5348':n.kind==='free'?'#3E4A5E':n.kind==='maroon'?'#3E4A2E':'#5A4632';
     c.fillStyle=coat;c.fillRect(sx+3,sy+8,12,12);
     c.fillStyle=n.kind==='white'?'#D8B896':'#8A5E3A';
     c.beginPath();c.arc(sx+9,sy+5,5,0,Math.PI*2);c.fill();
     const idle=Math.sin(tick*0.04+n.x)*0.6;
     c.fillStyle=coat;c.fillRect(sx+2,sy+10+idle,3,7);c.fillRect(sx+13,sy+10-idle,3,7);
+    }
     if(!n.done){const gl=0.5+0.45*Math.sin(tick*0.09+n.x);
       c.fillStyle=`rgba(95,179,121,${gl})`;
       c.beginPath();c.arc(sx+9,sy-8,2.6,0,Math.PI*2);c.fill();
@@ -1537,10 +1559,12 @@ function render(){
       c.arc(sx+8,sy+8,(f.mode==='chase'?170:145)*(pal.rain?0.6:1),f.dir-0.58,f.dir+0.58);c.closePath();c.fill();
       c.fillStyle='rgba(0,0,0,0.35)';c.beginPath();c.ellipse(sx+8,sy+20,8,3,0,0,Math.PI*2);c.fill();
       const wob=f.mode==='chase'?Math.sin(tick*0.4)*1.5:Math.sin(tick*0.1+f.bob)*0.7;
+      if(!HistoryArt.draw(c,'guard',sx-5,sy-21+wob,29,43)){
       c.fillStyle=f.mode==='chase'?'#5E2A22':'#3A3026';c.fillRect(sx+2,sy+6,13,12);
       c.fillStyle='#2A2018';c.fillRect(sx+3,sy+14+wob,4,6);c.fillRect(sx+10,sy+14-wob,4,6);
       c.fillStyle='#C89A72';c.beginPath();c.arc(sx+8,sy+3,4.5,0,Math.PI*2);c.fill();
       c.fillStyle='#221A12';c.fillRect(sx+1,sy-3,14,3);c.fillRect(sx+4,sy-7,8,5);
+      }
       const lx=sx+8+Math.cos(f.dir)*12,ly=sy+8+Math.sin(f.dir)*12;
       const lf=0.8+0.2*Math.sin(tick*0.3+f.bob);
       c.fillStyle=`rgba(255,217,138,${lf})`;c.fillRect(lx-2,ly-3,5,7);
@@ -1603,6 +1627,9 @@ function render(){
     const crouchY=creep?3:0;
     const starve=food<=0&&!adrenOn;
     const slump=starve?1.5:0;
+    const h=creep?36:45;
+    const bob=moving?Math.sin(anim)*1.1:0;
+    if(!HistoryArt.draw(c,HistoryArt.heroDir(face),sx-6,sy+22-h+bob+slump,30,h)){
     c.fillStyle='#2E3A5E';c.fillRect(sx+4,sy+13+crouchY+slump,4,7+legA-crouchY-slump);c.fillRect(sx+9,sy+13+crouchY+slump,4,7-legA-crouchY-slump);
     c.fillStyle='#8A6A3E';c.fillRect(sx+3,sy+5+crouchY+slump,11,9);
     // arms swing
@@ -1616,6 +1643,7 @@ function render(){
     c.strokeStyle='#7A5A2E';c.lineWidth=2;
     c.beginPath();c.moveTo(sx+8,sy+8+crouchY+slump);c.lineTo(sx+8-Math.cos(face)*9,sy+crouchY+slump);c.stroke();
     c.fillStyle='#B84A3A';c.beginPath();c.arc(sx+8-Math.cos(face)*10,sy-1+crouchY+slump,3,0,Math.PI*2);c.fill();
+    }
     if(inCover()&&creep){c.fillStyle='rgba(95,179,121,0.7)';c.font='9px "Courier New"';c.textAlign='center';
       c.fillText('hidden',sx+8,sy+32);c.textAlign='left';}
     if(adrenOn){const gl=0.6+0.4*Math.sin(tick*0.5);
@@ -1810,12 +1838,18 @@ function showErr(msg){
   errBanner.textContent='⚠ '+msg;
 }
 window.addEventListener('error',e=>showErr((e.message||'error')+(e.lineno?' @'+e.lineno:'')));
-function loop(){
-  try{step();}catch(e){showErr('step: '+e.message);}
-  try{render();}catch(e){showErr('render: '+e.message);}
-  requestAnimationFrame(loop);
+let playLast=0,playDebt=0;
+function loop(ts){
+  requestAnimationFrame(loop);HistoryPlay.sync();
+  const now=ts||performance.now();const elapsed=playLast?Math.min(100,now-playLast):1000/60;playLast=now;
+  if(HistoryPlay.isPaused()){playDebt=0;return;}
+  playDebt+=elapsed;let steps=0;
+  while(playDebt>=1000/60&&steps<5){try{step()}catch(e){showErr('step: '+e.message)};playDebt-=1000/60;steps++;}
+  if(steps>=5)playDebt=0;
+  if(steps||state==='title'){try{render()}catch(e){showErr('render: '+e.message)};}
 }
-loop();
+requestAnimationFrame(loop);
 </script>
+<script>HistoryPlay.configure({title:'Charles Ball · North by the Stars',active:()=>state==='play',controls:[['WASD / arrows','Move'],['E / Space','Interact or use shelter'],['Shift','Creep'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>keys[k]=false);T.on=false;T.x=T.y=0;},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
 </body>
 </html>
