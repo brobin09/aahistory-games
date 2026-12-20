@@ -335,13 +335,17 @@ button:focus-visible{outline:3px solid var(--brass);outline-offset:2px;}
   #pad{display:none!important;}
 }
 </style>
+<link rel="stylesheet" href="assets/visual-upgrade.css">
+<script src="assets/play-core.js"></script>
+<script src="assets/game-art.js"></script>
 </head>
-<body>
+<body class="parrish-game">
 
 <canvas id="world"></canvas>
 
 <!-- ════════ TITLE ════════ -->
 <div id="title">
+  <a class="library-link title-back" href="index.html">← All games</a>
   <div class="marquee">DURHAM, NORTH CAROLINA</div>
   <h1>PARRISH<br><span>STREET</span></h1>
   <div class="tsub">Insurance built the bank. The bank built the credit. The credit built Hayti. Now walk the Mile and build Black Wall Street — inside a system designed to stop you.</div>
@@ -832,8 +836,14 @@ function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,
 function brickTexture(c,x,y,w,h,col){
   c.fillStyle=col; c.fillRect(x,y,w,h);
   c.strokeStyle='rgba(0,0,0,.08)'; c.lineWidth=1;
-  const rh=7*SCALE;
-  for(let yy=y+rh; yy<y+h; yy+=rh){ c.beginPath(); c.moveTo(x,yy); c.lineTo(x+w,yy); c.stroke(); }
+  const rh=Math.max(2,7*SCALE),bw=Math.max(3,18*SCALE);let row=0;
+  c.save();c.beginPath();c.rect(x,y,w,h);c.clip();
+  for(let yy=y+rh; yy<y+h; yy+=rh,row++){
+    c.strokeStyle='rgba(47,37,30,.15)';c.beginPath();c.moveTo(x,yy);c.lineTo(x+w,yy);c.stroke();
+    for(let xx=x+(row%2?bw/2:bw);xx<x+w;xx+=bw){c.beginPath();c.moveTo(xx,yy-rh);c.lineTo(xx,yy);c.stroke();}
+  }
+  const light=c.createLinearGradient(x,y,x+w,y+h);light.addColorStop(0,'rgba(255,234,188,.16)');light.addColorStop(1,'rgba(39,29,25,.19)');
+  c.fillStyle=light;c.fillRect(x,y,w,h);c.restore();
 }
 function drawSign(c,x,y,w,text,fg,bg,size){
   const fs=Math.max(7,(size||9)*SCALE);
@@ -1008,6 +1018,13 @@ function drawBuilding(s,t){
     for(let i=0;i<4;i++)cx2.fillRect(px,sy-2*SCALE+i*6*SCALE,5*SCALE,3*SCALE);
   }
 
+  // Use illustrated general commercial styles on non-institution buildings. The artwork
+  // is an interpretation, not a claimed reconstruction; Mutual, schools and churches
+  // keep their original historically modeled architecture and changing construction.
+  if(!s.inst&&!s.pole&&!s.awn&&s.fl>=2&&s.kind==='block'){
+    const sprite=s.columns?'bank':(s.fl>=3?'office':'shop');
+    HistoryArt.draw(cx2,sprite,x-2*SCALE,top-2*SCALE,w+4*SCALE,H*SCALE+3*SCALE);
+  }
   // signage band
   const signY= sy-7*SCALE;
   let signText = s.sign;
@@ -1133,11 +1150,23 @@ let highwayBuilt=false, redlined=false, stakes=false;
 function drawGround(t){
   const gyv=wy(GROUND);
   // sidewalk
-  cx2.fillStyle='#B9A98A'; cx2.fillRect(0,gyv,CW,14*SCALE);
+  const pavement=cx2.createLinearGradient(0,gyv,0,gyv+14*SCALE);
+  pavement.addColorStop(0,'#d0bb95');pavement.addColorStop(1,'#a49071');
+  cx2.fillStyle=pavement;cx2.fillRect(0,gyv,CW,14*SCALE);
+  cx2.fillStyle='rgba(255,238,200,.45)';cx2.fillRect(0,gyv,CW,Math.max(1,SCALE));
+  cx2.fillStyle='rgba(55,41,25,.40)';cx2.fillRect(0,gyv+13*SCALE,CW,1*SCALE);
   cx2.strokeStyle='rgba(0,0,0,.12)'; cx2.lineWidth=1;
   for(let x=(-camX*SCALE)%(60*SCALE); x<CW; x+=60*SCALE){ cx2.beginPath();cx2.moveTo(x,gyv);cx2.lineTo(x,gyv+14*SCALE);cx2.stroke(); }
   // roadway
-  cx2.fillStyle='#8A7A62'; cx2.fillRect(0,gyv+14*SCALE,CW,CH-gyv);
+  const roadway=cx2.createLinearGradient(0,gyv+14*SCALE,0,Math.max(gyv+15*SCALE,CH));
+  roadway.addColorStop(0,'#9c8a6c');roadway.addColorStop(.25,'#847963');roadway.addColorStop(1,'#655e51');
+  cx2.fillStyle=roadway;cx2.fillRect(0,gyv+14*SCALE,CW,CH-gyv);
+  cx2.fillStyle='rgba(225,205,167,.11)';
+  for(let i=0;i<90;i++){
+    const ax=((i*137-camX*SCALE)%Math.max(1,CW)+CW)%CW;
+    const ay=gyv+16*SCALE+(i*61)%Math.max(1,CH-gyv-16*SCALE);
+    cx2.fillRect(ax,ay,2*SCALE,SCALE);
+  }
   cx2.fillStyle='rgba(0,0,0,.06)';
   for(let x=(-camX*SCALE*1.0)%(90*SCALE); x<CW; x+=90*SCALE) cx2.fillRect(x,gyv+22*SCALE,44*SCALE,3*SCALE);
   // rail crossing
@@ -1342,6 +1371,13 @@ function stepPeds(dt){
 function drawFigure(x,fy,tone,coat,hat,skirt,ph,facing,scaleF){
   const s=(scaleF||1)*SCALE, px=wx(x), gy=wy(fy);
   const swing=Math.sin(ph)*4*s;
+  const era=TIMELINE[Math.min(S.turn,TIMELINE.length-1)].era;
+  if(era<=3){
+    const sprite=skirt?'lady':hat?'pedestrian':'worker',flip=skirt||hat?facing<0:facing>0;
+    const bob=ph?Math.abs(Math.sin(ph))*1.4*s:0;
+    HistoryArt.shadow(cx2,px,gy,9*s,3*s,.32);
+    if(HistoryArt.draw(cx2,sprite,px-11*s,gy-35*s-bob,22*s,35*s,{flip}))return;
+  }
   cx2.save(); cx2.translate(px,gy);
   if(facing<0)cx2.scale(-1,1);
   // legs
@@ -2011,7 +2047,8 @@ function epilogue(){
    ════════════════════════════════════════════════════════════ */
 let nowT=0,lastTS=0;
 function frame(ts){
-  requestAnimationFrame(frame);
+  requestAnimationFrame(frame);HistoryPlay.sync();
+  if(HistoryPlay.isPaused()){lastTS=ts;return;}
   const dt=Math.min(0.05,(ts-lastTS)/1000||0.016); lastTS=ts; nowT+=dt;
   const t=nowT;
   // viewport can arrive late or change without firing resize (embedded views, rotation)
@@ -2074,6 +2111,16 @@ function frame(ts){
   // sun haze
   cx2.fillStyle='rgba(255,244,214,.18)';
   cx2.beginPath(); cx2.arc(CW*0.72,wy(GROUND-330),90*SCALE,0,7); cx2.fill();
+  // Atmospheric bands and slow, soft parallax clouds; motion is disabled by reduced-motion.
+  cx2.save();const cloudTime=matchMedia('(prefers-reduced-motion: reduce)').matches?0:t;
+  for(let i=0;i<5;i++){
+    const cx=((i*293-camX*.035+cloudTime*2)%(CW+460)+CW+460)%(CW+460)-220;
+    const cy=CH*.19+(i%3)*CH*.066;
+    const cg=cx2.createRadialGradient(cx,cy,1,cx,cy,110*SCALE);
+    cg.addColorStop(0,'rgba(255,246,214,.23)');cg.addColorStop(1,'rgba(255,246,214,0)');
+    cx2.fillStyle=cg;cx2.beginPath();cx2.ellipse(cx,cy,110*SCALE,35*SCALE,0,0,Math.PI*2);cx2.fill();
+  }
+  cx2.restore();
   // far skyline (tobacco warehouses + smokestacks, parallax)
   drawFarSkyline();
   drawGround(t);
@@ -2104,6 +2151,13 @@ function drawFarSkyline(){
     if(sx>CW+100||sx<-260)continue;
     const h=(70+((i*53)%80))*SCALE, w=(120+((i*37)%120))*SCALE;
     cx2.fillRect(sx,gyv-h-40*SCALE,w,h);
+    const wallTop=gyv-h-40*SCALE;
+    cx2.fillStyle='rgba(80,69,55,.22)';cx2.fillRect(sx-2*SCALE,wallTop,w+4*SCALE,3*SCALE);
+    cx2.fillStyle='rgba(218,195,150,.17)';
+    for(let wy2=wallTop+15*SCALE;wy2<gyv-47*SCALE;wy2+=19*SCALE)
+      for(let wx2=sx+13*SCALE;wx2<sx+w-9*SCALE;wx2+=22*SCALE)
+        cx2.fillRect(wx2,wy2,6*SCALE,9*SCALE);
+    cx2.fillStyle='rgba(120,95,80,.28)';
     if(i%3===0){cx2.fillRect(sx+w*0.7,gyv-h-88*SCALE,10*SCALE,48*SCALE);} // smokestack
   }
   cx2.fillStyle='rgba(120,95,80,.18)';
@@ -2118,5 +2172,6 @@ $('pAct').addEventListener('pointerdown',e=>{e.preventDefault();tryAct();});
 /* prevent scroll on iOS */
 document.addEventListener('touchmove',e=>{ if(!e.target.closest('#mScroll,#ledEntries,.briefBody,#epi'))e.preventDefault(); },{passive:false});
 </script>
+<script>HistoryPlay.configure({title:'Parrish Street · Building Black Wall Street',mount:'#eraBar',active:()=>uiState==='roam'&&!document.getElementById('ledger').classList.contains('on'),controls:[['← / → or A / D','Walk the street'],['E / Enter / Space','Interact'],['L','Open the ledger'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>keys[k]=false);touchL=touchR=false;},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
 </body>
 </html>
