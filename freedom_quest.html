@@ -287,11 +287,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:Geo
   #kbhint{display:block!important;}
 }
 </style>
+<link rel="stylesheet" href="assets/visual-upgrade.css">
 </head>
-<body>
+<body class="freedom-game">
 
 <!-- TITLE SCREEN -->
 <div id="title">
+  <a class="library-link title-back" href="index.html">← All games</a>
   <div class="t1">FREEDOM QUEST</div>
   <div class="t2">A BLACK HISTORY ODYSSEY</div>
   <div class="kente"></div>
@@ -1590,14 +1592,14 @@ function drawTile(c,t,sx,sy,col,row){
     case GR:{
       // Grass: vertical gradient + noise dapples + blade tufts
       const g=c.createLinearGradient(sx,sy,sx,sy+TS);
-      g.addColorStop(0,'#367019');g.addColorStop(1,'#274f12');
+      g.addColorStop(0,'#476c36');g.addColorStop(.5,'#365a2f');g.addColorStop(1,'#29492b');
       c.fillStyle=g;c.fillRect(sx,sy,TS,TS);
       // dappled light patches
       c.fillStyle='rgba(120,180,60,0.10)';
       c.fillRect(sx+(seed%20),sy+(seed%14),12,9);
       c.fillRect(sx+TS-14-(seed%10),sy+TS-16,10,8);
       // blade tufts
-      c.strokeStyle='#43892a';c.lineWidth=2;
+      c.strokeStyle='#658b46';c.lineWidth=1.5;
       if((col+row)%2===0){
         c.beginPath();
         c.moveTo(sx+8,sy+TS-4);c.lineTo(sx+7,sy+TS-12);
@@ -1630,7 +1632,7 @@ function drawTile(c,t,sx,sy,col,row){
     case PT:{
       // Path: warm sandy gradient + pebbles + edge shading
       const g=c.createLinearGradient(sx,sy,sx,sy+TS);
-      g.addColorStop(0,'#c2a468');g.addColorStop(1,'#a88c52');
+      g.addColorStop(0,'#c2aa7b');g.addColorStop(.55,'#ad925f');g.addColorStop(1,'#9b8055');
       c.fillStyle=g;c.fillRect(sx,sy,TS,TS);
       c.fillStyle='rgba(90,60,20,0.15)';
       c.fillRect(sx,sy,TS,2);c.fillRect(sx,sy,2,TS);
@@ -1654,11 +1656,13 @@ function drawTile(c,t,sx,sy,col,row){
       break;}
     case WA:{
       // Water: layered waves + shimmer
-      c.fillStyle='#12457a';c.fillRect(sx,sy,TS,TS);
+      const water=c.createLinearGradient(sx,sy,sx,sy+TS);
+      water.addColorStop(0,'#21495e');water.addColorStop(1,'#18667c');
+      c.fillStyle=water;c.fillRect(sx,sy,TS,TS);
       const w=Math.sin(tick*0.04+col*0.8+row*0.5)*3;
       const w2=Math.cos(tick*0.05+col*0.6)*2;
-      c.fillStyle='#1f6bb5';c.fillRect(sx,sy+12+w,TS,10);
-      c.fillStyle='#2a86d8';c.fillRect(sx,sy+24+w2,TS,6);
+      c.fillStyle='#326e83';c.fillRect(sx,sy+12+w,TS,6);
+      c.fillStyle='#4e9aab';c.fillRect(sx,sy+24+w2,TS,3);
       c.fillStyle='rgba(150,210,255,0.35)';c.fillRect(sx+4,sy+6+w,TS-16,2);
       c.fillStyle='rgba(200,235,255,0.5)';c.fillRect(sx+TS-14,sy+18+w2,8,1);
       break;}
@@ -1670,7 +1674,11 @@ function drawTile(c,t,sx,sy,col,row){
       c.fillStyle='#5D3A1A';c.fillRect(sx+TS/2-4,sy+TS/2+2,3,TS/2-4);
       c.fillStyle='#12420f';c.beginPath();c.arc(sx+TS/2,sy+TS/2-1,TS/2-2,0,Math.PI*2);c.fill();
       c.fillStyle='#1e5e22';c.beginPath();c.arc(sx+TS/2-3,sy+TS/2-4,TS/2-5,0,Math.PI*2);c.fill();
-      c.fillStyle='#2e8b32';c.beginPath();c.arc(sx+TS/2-6,sy+TS/2-8,TS/4,0,Math.PI*2);c.fill();
+      c.fillStyle='#3c7941';
+      for(let j=0;j<5;j++){
+        const a=j*1.256+seed*.02;
+        c.beginPath();c.arc(sx+TS/2-5+Math.cos(a)*TS*.15,sy+TS/2-7+Math.sin(a)*TS*.13,TS*.15,0,Math.PI*2);c.fill();
+      }
       c.fillStyle='rgba(120,200,90,0.4)';c.beginPath();c.arc(sx+TS/2-7,sy+TS/2-9,3,0,Math.PI*2);c.fill();
       break;}
     case WL:{
