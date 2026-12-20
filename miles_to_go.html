@@ -122,6 +122,8 @@ canvas{display:block;max-width:100vw;max-height:100dvh;}
 @media(min-width:900px) and (hover:hover){#ctrl.on{display:none;}}
 </style>
 <link rel="stylesheet" href="assets/visual-upgrade.css">
+<link rel="stylesheet" href="assets/studio.css">
+<script src="assets/studio.js"></script>
 <script src="assets/play-core.js"></script>
 <script src="assets/game-art.js"></script>
 </head>
@@ -129,6 +131,7 @@ canvas{display:block;max-width:100vw;max-height:100dvh;}
 <div id="wrap"><canvas id="cv"></canvas></div>
 
 <div id="hud"><div class="hrow">
+  <span class="hb studio-route-hud"><span id="studioTrip">LEG 1 / 5</span><span class="studio-journey-bar"><i id="studioTripFill" style="width:0%"></i></span></span>
   <span class="hb" id="clock">7:00 AM</span>
   <span class="hb">FUEL<span class="bar" id="fBar"><i style="width:100%"></i></span></span>
   <span class="hb">FAMILY<span class="bar" id="mBar"><i style="width:100%"></i></span></span>
@@ -148,11 +151,11 @@ canvas{display:block;max-width:100vw;max-height:100dvh;}
   <a class="library-link title-back" href="index.html">← All games</a>
   <div class="gbcover">
     <div class="gbtop">THE NEGRO MOTORIST'S COMPANION · A GAME</div>
-    <h1>MILES<br><em>to</em> GO</h1>
+    <h1>Miles to Go</h1>
     <div class="gbsub">Chicago to New Orleans, 1954. Your family in the Buick, your savings in the glovebox, and on the seat beside you the little green guide that maps which gas stations will fill your tank, which kitchens will serve you, and which towns you must not be in when the sun goes down.</div>
     <div class="gbyr">★ 1,000 MILES · 5 LEGS · ONE RULE: BE SOMEWHERE SAFE BY DARK ★</div>
   </div>
-  <button class="obtn" onclick="showLeg()">START THE ENGINE</button>
+  <button class="obtn" onclick="showLeg()">Start the journey</button>
   <button class="abtn" onclick="openAlm()">📗 THE TRAVELER'S ALMANAC</button>
   <div class="okeys">← → steer · ↑ gas · ↓ brake &nbsp;|&nbsp; pull RIGHT onto a stop &amp; brake to visit</div>
   <div class="onote">Inspired by Victor Hugo Green's travel guide (1936–1966), which listed businesses that would serve Black travelers. Green wrote that he looked forward to the day his guide would no longer be needed. This game is about the driving skill that day never should have required.</div>
@@ -649,6 +652,8 @@ function step(){
 function msg(t){gameMsg=t;msgT=140;}
 function burst(x,y,col){for(let i=0;i<8;i++)pfx.push({x,y,vx:(Math.random()-.5)*4,vy:(Math.random()-.5)*4,l:22,col});}
 function updHUD(mph){
+  document.getElementById('studioTrip').textContent='LEG '+(leg+1)+' / '+LEGS.length;
+  document.getElementById('studioTripFill').style.width=Math.min(100,100*dist/LEGS[leg].mi)+'%';
   const h=Math.floor(clock/60)%24,m=Math.floor(clock%60);
   const ampm=h>=12?'PM':'AM',hh=((h+11)%12)+1;
   document.getElementById('clock').textContent=`${hh}:${String(m).padStart(2,'0')} ${ampm}`;
@@ -792,6 +797,7 @@ function grade(){
   return sc>=95?'A — a navigator worthy of the guide':sc>=75?'B — steady hands, safe arrivals':sc>=55?'C — you made it, and made it count':'D — home, but the road took its toll';
 }
 function endTrip(won,head,text){
+  if(won)HistoryStudio.complete('Arrived in New Orleans',LEGS.length);
   state='end';
   document.getElementById('hud').classList.remove('on');
   document.getElementById('ctrl').classList.remove('on');
@@ -846,7 +852,13 @@ function drawMap(){
   h+=`<text x="150" y="14" text-anchor="middle" font-family="Courier New" font-size="8" letter-spacing="3" fill="#1E6E4E">★ LEG ${leg+1} OF 5 ★</text>`;
   document.getElementById('tripMap').innerHTML=h;
 }
+function saveLeg(){HistoryStudio.checkpoint({leg,fuel,morale,cash,gasCans,noteSeen:{...noteSeen}},'Leg '+(leg+1)+' of '+LEGS.length,leg+1,LEGS.length);}
+function restoreLeg(d){
+  if(!Number.isInteger(d.leg)||d.leg<0||d.leg>=LEGS.length)return;
+  ({leg,fuel,morale,cash,gasCans}=d);Object.assign(noteSeen,d.noteSeen||{});showLeg();
+}
 function showLeg(){
+  saveLeg();
   drawMap();
   document.getElementById('ovTitle').classList.remove('on');
   const L=LEGS[leg];
@@ -928,6 +940,8 @@ function render(){
   // fields
   c.fillStyle=night?'#101608':mix('#6E9450','#2E3A20',duskT);
   c.fillRect(0,0,ROAD_L-8,VH);c.fillRect(ROAD_R+8,0,VW-ROAD_R-8,VH);
+  HistoryArt.surface(c,'pasture',0,0,ROAD_L-8,VH,0,-dist*120,night?.28:.86);
+  HistoryArt.surface(c,'pasture',ROAD_R+8,0,VW-ROAD_R-8,VH,0,-dist*120,night?.28:.86);
   // mottled field patches
   for(let k=0;k<7;k++){
     const fy=((k*173+roadScroll*2)%(VH+120))-60;
@@ -953,6 +967,7 @@ function render(){
   // shoulder + gravel speckle
   c.fillStyle=night?'#1A1C16':'#8A7A56';
   c.fillRect(ROAD_L-8,0,8,VH);c.fillRect(ROAD_R,0,8,VH);
+  HistoryArt.surface(c,'gravel',ROAD_L-8,0,8,VH,0,-dist*120,night?.25:.8);HistoryArt.surface(c,'gravel',ROAD_R,0,8,VH,0,-dist*120,night?.25:.8);
   c.fillStyle=night?'rgba(255,255,255,0.05)':'rgba(255,250,230,0.28)';
   for(let k=0;k<26;k++){
     const gy=((k*61+roadScroll*2.2)%(VH+20))-10;
@@ -964,6 +979,7 @@ function render(){
   asphalt.addColorStop(.5,night?'#303641':'#535758');
   asphalt.addColorStop(1,night?'#171b22':'#353b3e');
   c.fillStyle=asphalt;c.fillRect(ROAD_L,0,ROAD_R-ROAD_L,VH);
+  HistoryArt.surface(c,'asphalt',ROAD_L,0,ROAD_R-ROAD_L,VH,0,-dist*120,night?.35:.86);
   // Sparse deterministic aggregate moving with the road.
   c.fillStyle=night?'rgba(180,190,205,.055)':'rgba(238,228,202,.13)';
   for(let j=0;j<100;j++){
@@ -1039,6 +1055,7 @@ function render(){
   const vg2=c.createRadialGradient(VW/2,VH/2,VH*0.42,VW/2,VH/2,VH*0.86);
   vg2.addColorStop(0,'rgba(0,0,0,0)');vg2.addColorStop(1,night?'rgba(0,0,8,0.34)':'rgba(20,14,4,0.16)');
   c.fillStyle=vg2;c.fillRect(0,0,VW,VH);
+  HistoryArt.finish(c,VW,VH,tick,night?'night':'day');
   // pfx & message
   pfx.forEach(p=>{c.fillStyle=p.col;c.globalAlpha=Math.min(1,p.l/14);c.fillRect(p.x-1.5,p.y-1.5,3,3);c.globalAlpha=1;});
   if(msgT>0){c.fillStyle='rgba(10,18,12,0.8)';
@@ -1440,6 +1457,6 @@ function loop(ts){
 }
 requestAnimationFrame(loop);
 </script>
-<script>HistoryPlay.configure({title:'Miles to Go · A Green Book Journey',active:()=>state==='drive',controls:[['← / → or A / D','Steer'],['↑ / W','Accelerate'],['↓ / S','Brake'],['Pull right','Brake to visit a stop'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>keys[k]=false);T.l=T.r=T.g=T.b=false;T.tx=null;},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
+<script>HistoryStudio.resumeButton(document.querySelector('#ovTitle .obtn'),restoreLeg);HistoryPlay.configure({title:'Miles to Go · A Green Book Journey',active:()=>state==='drive',controls:[['← / → or A / D','Steer'],['↑ / W','Accelerate'],['↓ / S','Brake'],['Pull right','Brake to visit a stop'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>keys[k]=false);T.l=T.r=T.g=T.b=false;T.tx=null;},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
 </body>
 </html>

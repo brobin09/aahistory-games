@@ -3,7 +3,7 @@
 'use strict';
 const fs=require('fs'),path=require('path'),vm=require('vm'),assert=require('assert');
 const root=path.join(__dirname,'..');
-function makeRuntime(file,html,loadArt=true){
+function makeRuntime(file,html,loadArt=true,storage=new Map()){
  const ids=new Map(),elements=[],raf=[],timers=[],errors=[],drawStats={sprites:0,draws:0},events={};
  function classes(el){const read=()=>new Set(el.className.split(/\s+/).filter(Boolean));const write=s=>el.className=[...s].join(' ');return {add(...a){const s=read();a.forEach(v=>s.add(v));write(s)},remove(...a){const s=read();a.forEach(v=>s.delete(v));write(s)},contains(x){return read().has(x)},toggle(x,v){const s=read();const next=v===undefined?!s.has(x):v;next?s.add(x):s.delete(x);write(s);return next}}}
  const valid=(...a)=>{for(const n of a)if(typeof n==='number'&&!Number.isFinite(n))throw new Error('Nonfinite canvas coordinate '+n);};
@@ -25,7 +25,7 @@ function makeRuntime(file,html,loadArt=true){
  const doc={body,documentElement:node('html'),activeElement:body,currentScript:null,hidden:false,getElementById:id=>ids.get(id)||node('div',id),createElement:tag=>node(tag),createElementNS:(ns,tag)=>node(tag),querySelector(sel){if(sel.startsWith('#'))return this.getElementById(sel.slice(1));return elements.find(e=>e.classList.contains(sel.slice(1)))||node('div')},querySelectorAll(sel){if(sel.startsWith('.'))return elements.filter(e=>e.classList.contains(sel.slice(1).split(/[\s\[]/)[0]));return []},addEventListener(type,f){(events[type]??=[]).push(f)},removeEventListener(){},hasFocus:()=>true};
  class Audio {constructor(){this.state='running';this.currentTime=0;this.sampleRate=44100;this.destination={};}createOscillator(){return {type:'sine',frequency:{value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){},disconnect(){},start(){},stop(){}}}createGain(){return {gain:{value:0,setValueAtTime(){},exponentialRampToValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(){},cancelScheduledValues(){}},connect(){},disconnect(){}}}createBuffer(ch,n){return{getChannelData(){return new Float32Array(n)}}}createBufferSource(){return {connect(){},start(){},stop(){},disconnect(){}}}createBiquadFilter(){return {frequency:{value:0,setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},Q:{value:1},connect(){}}}suspend(){this.state='suspended';return Promise.resolve()}resume(){this.state='running';return Promise.resolve()}}
  class Img{constructor(){this.naturalWidth=1000;this.naturalHeight=988;}set src(v){this._src=v;if(loadArt)this.onload?.();}get src(){return this._src}}
- const context={document:doc,console,URL,Image:Img,AudioContext:Audio,webkitAudioContext:Audio,location:{pathname:'/aahistory-games/'+file,href:'https://example.invalid/aahistory-games/'+file,reload(){}},localStorage:{getItem(){return null},setItem(){}},navigator:{},performance:{now:()=>1000},innerWidth:1000,innerHeight:700,devicePixelRatio:2,requestAnimationFrame:f=>(raf.push(f),raf.length),cancelAnimationFrame(){},setTimeout:(f,d)=>(timers.push([f,d]),timers.length),clearTimeout(){},setInterval:()=>1,clearInterval(){},alert(){},confirm(){return true},addEventListener(type,f){(events[type]??=[]).push(f)},removeEventListener(){},scrollTo(){},focus(){},matchMedia:()=>({matches:false,addListener(){},addEventListener(){}}),getComputedStyle:()=>({display:'flex'}),Uint8ClampedArray,Math};
+ const context={document:doc,console,URL,Image:Img,AudioContext:Audio,webkitAudioContext:Audio,location:{pathname:'/aahistory-games/'+file,href:'https://example.invalid/aahistory-games/'+file,reload(){}},localStorage:{getItem(k){return storage.get(k)??null},setItem(k,v){storage.set(k,v)},removeItem(k){storage.delete(k)}},navigator:{},performance:{now:()=>1000},innerWidth:1000,innerHeight:700,devicePixelRatio:2,requestAnimationFrame:f=>(raf.push(f),raf.length),cancelAnimationFrame(){},setTimeout:(f,d)=>(timers.push([f,d]),timers.length),clearTimeout(){},setInterval:()=>1,clearInterval(){},alert(){},confirm(){return true},addEventListener(type,f){(events[type]??=[]).push(f)},removeEventListener(){},scrollTo(){},focus(){},matchMedia:()=>({matches:false,addListener(){},addEventListener(){}}),getComputedStyle:()=>({display:'flex'}),Uint8ClampedArray,Math};
  context.window=context;context.self=context;
  const ctx=vm.createContext(context);
  const run=(s,label='test')=>new vm.Script(s,{filename:file+':'+label}).runInContext(ctx,{timeout:4500});
@@ -72,5 +72,23 @@ for(const [file,actions] of Object.entries(scenarios)){
    console.log('PASS',file,art?'art':'fallback',JSON.stringify(r.drawStats));pass++;
   }catch(e){console.log('FAIL',file,art?'art':'fallback',String(e.stack).split('\n').slice(0,8).join('\n'));fail++;}
  }
+}
+// Reload into a fresh VM using the same device-local storage, and restore the checkpoint.
+const resumes={
+ 'charles_ball.html':["stage=3;food=73;corn=2;nights=4;showChap();","restoreChapter(HistoryStudio.load().data);if(stage!==3||food!==73||corn!==2||nights!==4)throw Error('chapter data lost')"],
+ 'miles_to_go.html':["leg=2;cash=54;fuel=83;gasCans=1;showLeg();","restoreLeg(HistoryStudio.load().data);if(leg!==2||cash!==54||fuel!==83||gasCans!==1)throw Error('leg data lost')"],
+ 'freedom_quest.html':["document.getElementById('game').style.display='flex';resizeCvs();resetState();zone=3;score=140;php=3;shield=2;shieldMax=2;saveZone()","document.getElementById('game').style.display='flex';resizeCvs();resetState();restoreZone(HistoryStudio.load().data);if(zone!==3||score!==140||php!==3||shield!==2)throw Error('zone data lost');render()"],
+ 'parrish_street.html':["S.turn=4;S.cap=12;S.trust=65;ledger(1907,'Checkpoint test');saveSeason();","restoreSeason(HistoryStudio.load().data);if(S.turn!==4||studioLedger[0].text!=='Checkpoint test')throw Error('season data lost')"],
+ 'sit_down.html':["startGame();S.week=3;S.bail=125;ROSTER[1].trained=true;log('Checkpoint test');saveWeek()","restoreWeek(HistoryStudio.load().data);if(S.week!==3||S.bail!==125||!ROSTER[1].trained||studioBulletin[0].msg!=='Checkpoint test')throw Error('campaign data lost')"],
+ 'forgery_file.html':["chooseMode(1);pickSeries(0);chooseCount(10);chooseClock(0);pick(0);rule();nextCase();","restoreShift(HistoryStudio.load().data);if(S.i!==1||S.cases.length!==10||S.results.length!==1)throw Error('shift data lost')"],
+ 'against_the_grain.html':["openShelf();openCase(0);S.cs.leads=3;S.cs.phase=1;saveEvidence()","restoreEvidence(HistoryStudio.load().data);if(S.ci!==0||S.cs.leads!==3||S.cs.phase!==1)throw Error('evidence data lost')"]
+};
+for(const [file,[save,restore]] of Object.entries(resumes)){
+ try {
+   const html=fs.readFileSync(path.join(root,file),'utf8'),storage=new Map();
+   makeRuntime(file,html,true,storage).run(save,'save');
+   makeRuntime(file,html,true,storage).run(restore,'reload');
+   console.log('PASS checkpoint round trip',file);pass++;
+ }catch(e){console.log('FAIL checkpoint round trip',file,String(e.stack).split('\n').slice(0,9).join('\n'));fail++}
 }
 console.log(pass+' passed, '+fail+' failed');process.exitCode=fail?1:0;

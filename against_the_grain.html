@@ -378,6 +378,8 @@ h1.tname{
 }
 </style>
 <link rel="stylesheet" href="assets/visual-upgrade.css">
+<link rel="stylesheet" href="assets/studio.css">
+<script src="assets/studio.js"></script>
 <script src="assets/play-core.js"></script>
 </head>
 <body class="grain-game">
@@ -387,7 +389,7 @@ h1.tname{
   <div class="tfolder">
     <a class="library-link" href="index.html">← All games</a>
     <div class="ttab">CASE FILES · DO NOT REMOVE FROM READING ROOM</div>
-    <h1 class="tname">AGAINST THE GRAIN</h1>
+    <h1 class="tname">Against the Grain</h1>
     <div class="tsub">The Historian's Casebook</div>
     <div class="tpitch">
       Four cold cases. Eleven documents. Every source in this archive is arguing with you
@@ -398,7 +400,7 @@ h1.tname{
       hiding something.
     </div>
     <div class="tmethod">READ · INTERROGATE · CONNECT · VERDICT</div>
-    <button class="tstart" onclick="openShelf()">REQUEST THE FIRST BOX</button>
+    <button class="tstart" onclick="openShelf()">Open the archive</button>
     <div class="tnote">
       Documents in Cases I, II, and IV are composites — invented texts built faithfully
       from the patterns of real archival records, so noted on each. Case III condenses
@@ -410,6 +412,7 @@ h1.tname{
 <!-- ════════ HUD ════════ -->
 <div id="hud">
   <div class="hudrow">
+    <a class="library-link" href="index.html">← All games</a>
     <div class="hl" id="hudTitle">AGAINST THE GRAIN</div>
     <div class="hstat">LEADS <span id="leadPips"></span></div>
     <div class="hstat">CASE STRENGTH <span class="csbar"><span id="csFill"></span></span></div>
@@ -421,6 +424,7 @@ h1.tname{
 <div class="wrap">
   <!-- ════════ SHELF ════════ -->
   <div id="shelf">
+    <a class="library-link studio-shelf-back" href="index.html">← All games</a>
     <div class="shelfTitle">THE ARCHIVE BOXES</div>
     <div class="shelfSub">Grades are earned, not given. AIRTIGHT verdicts require nearly every shred of evidence in the box.</div>
     <div class="caseRow" id="caseRow"></div>
@@ -917,6 +921,15 @@ const $=id=>document.getElementById(id);
 
 /* ── the Archivist (tutorial) ── */
 S.tut={seen:{},off:false};
+const savedArchive=HistoryStudio.read('archive');
+if(savedArchive){S.grades=savedArchive.grades||{};S.commends=savedArchive.commends||{};S.tut=savedArchive.tut||S.tut;}
+function saveArchive(){HistoryStudio.write('archive',{grades:S.grades,commends:S.commends,tut:S.tut});}
+function saveEvidence(){if(S.ci<0||!S.cs)return;HistoryStudio.checkpoint({ci:S.ci,cs:S.cs},'Box '+['I','II','III','IV'][S.ci],Object.keys(S.grades).length,CASES.length);saveArchive();}
+function restoreEvidence(d){
+  if(!Number.isInteger(d.ci)||!CASES[d.ci]||!d.cs)return;
+  $('title').style.display='none';openCase(d.ci);S.cs=d.cs;S.cs.sel=null;renderHUD();renderPhases();
+}
+
 const TUT={
   case1:`Welcome to the reading room, detective. Work the phases in order across the top — <b>READ</b> the documents, <b>INTERROGATE</b> them, <b>CONNECT</b> what they let slip, then stamp your <b>VERDICT</b>. And mind the blacked-out passages: those are unexamined, and only the right question will open them. My METHOD card is in the top bar if you lose your way.`,
   interro:`Careful now — every question here <b>costs one lead</b>, and the box holds more questions than you have leads. A good question secures evidence; a poor one teaches you a document's limits at the same price. Read first. Then spend.`,
@@ -1011,6 +1024,7 @@ function renderHUD(){
 const PHASES=['READ','INTERROGATE','CONNECT','VERDICT'];
 function renderPhases(){
   const cs=S.cs;
+  saveEvidence();
   const t=$('ptabs');t.innerHTML='';
   PHASES.forEach((p,i)=>{
     const b=document.createElement('button');
@@ -1124,6 +1138,8 @@ function renderBoard(body){
   const owned=cs.order.filter(k=>cs.cards[k]==='q');
   board.innerHTML=`<div class="boardHint">TAP TWO CARDS TO TIE A THREAD \u00b7 TRUE CONNECTIONS BECOME EVIDENCE \u00b7 FALSE THREADS WEAKEN THE CASE (\u22122)</div>`;
   const grid=document.createElement('div');grid.className='cardGrid';
+  if(cs.sel!==null){const selected=document.createElement('div');selected.className='board-selected-notice';selected.textContent='Selected: '+c.cards[cs.sel].n+' — choose a second piece of evidence.';board.appendChild(selected)}
+
   if(!owned.length){
     const e=document.createElement('div');
     e.style.cssText='color:#c9b98d;font-style:italic;text-align:center;grid-column:1/-1;padding:20px 6px';
@@ -1133,7 +1149,7 @@ function renderBoard(body){
   owned.forEach(k=>{
     const cd=c.cards[k];
     const b=document.createElement('button');
-    b.className='ecard'+(cs.sel===k?' sel':'');
+    b.className='ecard'+(cs.sel===k?' sel':'');b.dataset.evidence=k;b.setAttribute('aria-pressed',String(cs.sel===k));
     b.innerHTML=`<div class="en">${cd.n}</div><div class="ed">${cd.d}</div><div class="esrc">${cd.src}</div>`;
     b.onclick=()=>pickCard(k,b);
     grid.appendChild(b);
@@ -1150,10 +1166,30 @@ function renderBoard(body){
       t.className='thread'+(link.kind==='contra'?' contra':'');
       t.innerHTML=`<div class="tk">${link.kind==='contra'?'\u2716 CONTRADICTION ESTABLISHED':'\u2714 CORROBORATION ESTABLISHED'}</div>
         <div class="tn">${cd.n}</div><div class="td">${cd.d}</div>`;
+      const pair=link.pair.find(p=>p.every(k=>cs.cards[k]))||link.pair[0];
+      const route=document.createElement('div');route.className='thread-route';route.textContent=pair.map(k=>c.cards[k].n).join(' ↔ ');t.appendChild(route);
       tl.appendChild(t);
     });
   }
   body.appendChild(tl);
+  if(found.length)HistoryArtBoard(board,grid,c,cs);
+}
+function HistoryArtBoard(board,grid,caseData,cs){
+  const line=document.createElement('canvas');line.className='studio-board-lines';line.setAttribute('aria-hidden','true');board.appendChild(line);
+  function paint(){
+    if(!board.isConnected)return;
+    const r=board.getBoundingClientRect();if(!r.width||!r.height)return;
+    line.width=Math.round(r.width);line.height=Math.round(r.height);const ctx=line.getContext('2d');
+    const nodes=[...grid.children];
+    for(const l of caseData.links.filter(l=>cs.linksFound[l.card])){
+      const pair=l.pair.find(p=>p.every(k=>nodes.some(n=>n.dataset.evidence===k)));if(!pair)continue;
+      const [a,b]=pair.map(k=>nodes.find(n=>n.dataset.evidence===k).getBoundingClientRect());
+      const x1=a.left+a.width/2-r.left,y1=a.top+a.height/2-r.top,x2=b.left+b.width/2-r.left,y2=b.top+b.height/2-r.top;
+      ctx.strokeStyle=l.kind==='contra'?'#dc8466':'#97c9b1';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    }
+  }
+  requestAnimationFrame(paint);
+  if(typeof ResizeObserver!=='undefined'){const ro=new ResizeObserver(()=>{if(board.isConnected)paint();else ro.disconnect()});ro.observe(board);}
 }
 function pickCard(k,el){
   const cs=S.cs;
@@ -1245,6 +1281,9 @@ function submitVerdict(){
   const prev=S.grades[S.ci];
   const rank=g=>GRADES.findIndex(x=>x.g===g);
   if(!prev||rank(grade.g)<rank(prev))S.grades[S.ci]=grade.g;
+  saveArchive();HistoryStudio.remove('save:'+location.pathname.split('/').pop());
+  if(Object.keys(S.grades).length===CASES.length)HistoryStudio.complete('All archive boxes examined',CASES.length);
+  else HistoryStudio.progress(Object.keys(S.grades).length,CASES.length,'Verdicts recorded');
   showResult(grade,pct,notes);
 }
 function showResult(grade,pct,notes){
@@ -1272,6 +1311,7 @@ function showResult(grade,pct,notes){
   renderShelf();
 }
 
+HistoryStudio.resumeButton(document.querySelector('#title .tstart'),restoreEvidence);
 </script>
 </body>
 </html>

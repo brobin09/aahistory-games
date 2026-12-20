@@ -336,6 +336,8 @@ button:focus-visible{outline:3px solid var(--brass);outline-offset:2px;}
 }
 </style>
 <link rel="stylesheet" href="assets/visual-upgrade.css">
+<link rel="stylesheet" href="assets/studio.css">
+<script src="assets/studio.js"></script>
 <script src="assets/play-core.js"></script>
 <script src="assets/game-art.js"></script>
 </head>
@@ -347,10 +349,10 @@ button:focus-visible{outline:3px solid var(--brass);outline-offset:2px;}
 <div id="title">
   <a class="library-link title-back" href="index.html">← All games</a>
   <div class="marquee">DURHAM, NORTH CAROLINA</div>
-  <h1>PARRISH<br><span>STREET</span></h1>
+  <h1>Parrish Street</h1>
   <div class="tsub">Insurance built the bank. The bank built the credit. The credit built Hayti. Now walk the Mile and build Black Wall Street — inside a system designed to stop you.</div>
   <div class="tdates">1898 ——— 1970</div>
-  <button class="tstart" onclick="startGame()">WALK THE MILE</button>
+  <button class="tstart" onclick="startGame()">Begin the campaign</button>
   <div class="tnote">A historical simulation. Every decision is written into the ledger — and at the end, your record is set beside the one history actually wrote.</div>
   <div style="margin-top:14px;color:#5F7A6C;font-family:'Courier New',monospace;font-size:10px;letter-spacing:.2em;">BUILD 2.4 · WALKING EDITION</div>
 </div>
@@ -508,7 +510,9 @@ function fx(o){
   if(o.flag) S[o.flag]=true;
   renderRes();
 }
+let studioLedger=[];
 function ledger(yr,text,tone){
+  studioLedger.push({yr,text,tone});
   const d=document.createElement('span');
   d.className='led'+(tone?' '+tone:'');
   d.innerHTML=`<span class="lyr">${yr}</span>${text}`;
@@ -956,6 +960,7 @@ function drawBuilding(s,t){
 
   // main mass
   brickTexture(cx2,x,top,w,H*SCALE,pal.wall);
+  HistoryArt.surface(cx2,s.pal.startsWith('brick')||s.pal==='dark'?'brick':'sidewalk',x,top,w,H*SCALE,camX*SCALE,0,.36);
   cx2.fillStyle='rgba(0,0,0,.10)'; cx2.fillRect(x+w*.72,top,w*.28,H*SCALE);
   // cornice
   cx2.fillStyle=pal.trim;
@@ -1152,7 +1157,7 @@ function drawGround(t){
   // sidewalk
   const pavement=cx2.createLinearGradient(0,gyv,0,gyv+14*SCALE);
   pavement.addColorStop(0,'#d0bb95');pavement.addColorStop(1,'#a49071');
-  cx2.fillStyle=pavement;cx2.fillRect(0,gyv,CW,14*SCALE);
+  cx2.fillStyle=pavement;cx2.fillRect(0,gyv,CW,14*SCALE);HistoryArt.surface(cx2,'sidewalk',0,gyv,CW,14*SCALE,camX*SCALE,0,.8);
   cx2.fillStyle='rgba(255,238,200,.45)';cx2.fillRect(0,gyv,CW,Math.max(1,SCALE));
   cx2.fillStyle='rgba(55,41,25,.40)';cx2.fillRect(0,gyv+13*SCALE,CW,1*SCALE);
   cx2.strokeStyle='rgba(0,0,0,.12)'; cx2.lineWidth=1;
@@ -1160,7 +1165,7 @@ function drawGround(t){
   // roadway
   const roadway=cx2.createLinearGradient(0,gyv+14*SCALE,0,Math.max(gyv+15*SCALE,CH));
   roadway.addColorStop(0,'#9c8a6c');roadway.addColorStop(.25,'#847963');roadway.addColorStop(1,'#655e51');
-  cx2.fillStyle=roadway;cx2.fillRect(0,gyv+14*SCALE,CW,CH-gyv);
+  cx2.fillStyle=roadway;cx2.fillRect(0,gyv+14*SCALE,CW,CH-gyv);HistoryArt.surface(cx2,TIMELINE[S.turn].yr<1910?'cobble':'asphalt',0,gyv+14*SCALE,CW,Math.max(0,CH-gyv-14*SCALE),camX*SCALE,0,.83);
   cx2.fillStyle='rgba(225,205,167,.11)';
   for(let i=0;i<90;i++){
     const ax=((i*137-camX*SCALE)%Math.max(1,CW)+CW)%CW;
@@ -1376,7 +1381,7 @@ function drawFigure(x,fy,tone,coat,hat,skirt,ph,facing,scaleF){
     const sprite=skirt?'lady':hat?'pedestrian':'worker',flip=skirt||hat?facing<0:facing>0;
     const bob=ph?Math.abs(Math.sin(ph))*1.4*s:0;
     HistoryArt.shadow(cx2,px,gy,9*s,3*s,.32);
-    if(HistoryArt.draw(cx2,sprite,px-11*s,gy-35*s-bob,22*s,35*s,{flip}))return;
+    if(HistoryArt.walk(cx2,sprite,px-11*s,gy-35*s-bob,22*s,35*s,ph,{flip}))return;
   }
   cx2.save(); cx2.translate(px,gy);
   if(facing<0)cx2.scale(-1,1);
@@ -1786,8 +1791,25 @@ function resolveEvent(t){
   if(t.dynreq&&!t.dynreq(S)){Object.assign(ev,t.alt);}
   return ev;
 }
+function saveSeason(){
+  const sites=SITES.map(({id,built,riseT,rubbleT,doomed,reloc,condemned})=>({id,built,riseT,rubbleT,doomed,reloc,condemned}));
+  HistoryStudio.checkpoint({state:S,sites,mutualTower,towerRise,towerPending,highwayBuilt,redlined,stakes,years:Object.fromEntries(Object.entries(INST).map(([id,i])=>[id,i.yr])),used:ACTIONS.filter(a=>a.used).map(a=>a.id),playerX:player.x,history:studioLedger},'Durham · '+TIMELINE[S.turn].yr,S.turn+1,TIMELINE.length);
+}
+function restoreSeason(d){
+  if(!d.state||!Number.isInteger(d.state.turn)||d.state.turn<0||d.state.turn>=TIMELINE.length)return;
+  Object.assign(S,d.state);
+  SITES.forEach(s=>{const old=d.sites.find(x=>x.id===s.id);if(old)Object.assign(s,old)});
+  ({mutualTower,towerRise,towerPending,highwayBuilt,redlined,stakes}=d);
+  for(const [id,yr] of Object.entries(d.years||{})){if(INST[id])INST[id].yr=yr}
+  ACTIONS.forEach(a=>{a.used=(d.used||[]).includes(a.id)});
+  player.x=camX=camTarget=d.playerX||1270;
+  $('title').style.display='none';$('hud').classList.add('on');$('ledTab').classList.add('on');
+  if(coarse())$('pad').classList.add('on');tut=-1;markers=[];studioLedger=[];
+  for(const entry of d.history||[])ledger(entry.yr,entry.text,entry.tone);
+  renderRes();renderInst();showEvent();
+}
 function showEvent(){
-  uiState='modal';
+  saveSeason();uiState='modal';
   setEra();
   const yr=TIMELINE[S.turn].yr;
   worldFx(yr,nowT);
@@ -2013,6 +2035,7 @@ function failEpilogue(yr,kind){
 
 
 function epilogue(){
+  HistoryStudio.complete('Ledger closed in 1970',TIMELINE.length);
   uiState='epi';
   $('hud').classList.remove('on');$('ledTab').classList.remove('on');
   $('ledger').classList.remove('on');
@@ -2140,6 +2163,7 @@ function frame(ts){
   const vg=cx2.createRadialGradient(CW/2,CH*0.5,CH*0.35,CW/2,CH*0.5,CH*0.95);
   vg.addColorStop(0,'rgba(30,20,10,0)'); vg.addColorStop(1,'rgba(30,20,10,.34)');
   cx2.fillStyle=vg; cx2.fillRect(0,0,CW,CH);
+  HistoryArt.finish(cx2,CW,CH,t*60,'day');
 }
 function drawFarSkyline(){
   const gyv=wy(GROUND);
@@ -2172,6 +2196,6 @@ $('pAct').addEventListener('pointerdown',e=>{e.preventDefault();tryAct();});
 /* prevent scroll on iOS */
 document.addEventListener('touchmove',e=>{ if(!e.target.closest('#mScroll,#ledEntries,.briefBody,#epi'))e.preventDefault(); },{passive:false});
 </script>
-<script>HistoryPlay.configure({title:'Parrish Street · Building Black Wall Street',mount:'#eraBar',active:()=>uiState==='roam'&&!document.getElementById('ledger').classList.contains('on'),controls:[['← / → or A / D','Walk the street'],['E / Enter / Space','Interact'],['L','Open the ledger'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>keys[k]=false);touchL=touchR=false;},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
+<script>HistoryStudio.resumeButton(document.querySelector('#title .tstart'),restoreSeason);HistoryPlay.configure({title:'Parrish Street · Building Black Wall Street',mount:'#eraBar',active:()=>uiState==='roam'&&!document.getElementById('ledger').classList.contains('on'),controls:[['← / → or A / D','Walk the street'],['E / Enter / Space','Interact'],['L','Open the ledger'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>keys[k]=false);touchL=touchR=false;},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
 </body>
 </html>

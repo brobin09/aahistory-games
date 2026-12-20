@@ -288,6 +288,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:Geo
 }
 </style>
 <link rel="stylesheet" href="assets/visual-upgrade.css">
+<link rel="stylesheet" href="assets/studio.css">
+<script src="assets/studio.js"></script>
 <script src="assets/play-core.js"></script>
 <script src="assets/game-art.js"></script>
 </head>
@@ -296,11 +298,11 @@ html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:Geo
 <!-- TITLE SCREEN -->
 <div id="title">
   <a class="library-link title-back" href="index.html">← All games</a>
-  <div class="t1">FREEDOM QUEST</div>
-  <div class="t2">A BLACK HISTORY ODYSSEY</div>
+  <div class="t1">Freedom Quest</div>
+  <div class="t2">A BLACK HISTORY ODYSSEY · HISTORICAL FANTASY</div>
   <div class="kente"></div>
-  <button class="sbtn" onclick="startGame()">BEGIN THE JOURNEY</button>
-  <div class="lore">Walk with Ancestors. Defeat slave catchers.<br>Answer history. Reach freedom.</div>
+  <button class="sbtn" onclick="startGame()">Begin the journey</button>
+  <div class="lore">Meet historical figures, recover artifacts, and answer history across six imaginative zones. Later regions feature speculative technology; the historical questions and dialogue are educational.</div>
 </div>
 
 <!-- GAME SCREEN -->
@@ -937,7 +939,14 @@ function startBoss(){
 // ══════ START ══════
 
 // ══════ START ══════
-function startGame(){
+function saveZone(){HistoryStudio.checkpoint({zone,px,py,score,defeated,php,pmaxhp,shield,shieldMax,farCharge,npcState,itemState,quizPassed,ancestorHelp,prayerHelp,segAmbushed},ZONES[zone].name,zone+1,ZONES.length);}
+function restoreZone(d){
+  if(!Number.isInteger(d.zone)||d.zone<0||d.zone>=ZONES.length)return;
+  ({zone,px,py,score,defeated,php,pmaxhp,shield,shieldMax,farCharge,npcState,itemState,quizPassed,ancestorHelp,prayerHelp,segAmbushed}=d);
+  camx=px-VW/2;camy=py-VH/2;enemies=[];boss=null;bossActive=false;
+  spawnInitEnemies();buildHearts();buildShieldPips();updHUD();
+}
+function startGame(saved){
   // 1. Show the game div
   document.getElementById('title').style.display = 'none';
   document.getElementById('game').style.display  = 'flex';
@@ -947,19 +956,20 @@ function startGame(){
     resizeCvs();
     if(!CTX){ alert('Canvas failed to init — try refreshing'); return; }
     resetState();
+    if(saved)restoreZone(saved);else saveZone();
     buildHearts();
     updHUD();
-    showBanner(0);
+    showBanner(zone);
     _lastTime=0;_accumulator=0;
     requestAnimationFrame(gameLoop);
     setTimeout(()=>notify('🌟 D-pad: move  ⚔️: attack  🤝: talk  📖: take  🗺: map'), 800);
-    setTimeout(()=>openDlg('THE ANCESTORS CALL',
+    if(!saved)setTimeout(()=>openDlg('THE ANCESTORS CALL',
       'You stand on the Plantation — Zone 1 of 6. Find HARRIET TUBMAN and DENMARK VESEY. Defeat slave catchers, pass the quiz, open the portal south.'), 2200);
   }));
 }
 function restartGame(){
   resizeCvs();
-  resetState();buildHearts();updHUD();showBanner(0);
+  resetState();saveZone();buildHearts();updHUD();showBanner(0);
 }
 
 // ══════ MAIN LOOP ══════
@@ -1298,6 +1308,7 @@ function goZone(toZ,toTC,toTR){
         spawnPfx(px,py-10,'⚡',3,16);
       },1000);
     }
+    saveZone();
   },380);
 }
 
@@ -1586,6 +1597,7 @@ function render(){
   lp.addColorStop(0,'rgba(255,220,140,0.12)');
   lp.addColorStop(1,'rgba(255,220,140,0)');
   c.fillStyle=lp; c.fillRect(0,0,VW,VH);
+  HistoryArt.finish(c,VW,VH,tick,zone>=2?'tech':'day');
 }
 
 // ══════ TILE DRAWING ══════
@@ -1597,6 +1609,7 @@ function drawTile(c,t,sx,sy,col,row){
       const g=c.createLinearGradient(sx,sy,sx,sy+TS);
       g.addColorStop(0,'#476c36');g.addColorStop(.5,'#365a2f');g.addColorStop(1,'#29492b');
       c.fillStyle=g;c.fillRect(sx,sy,TS,TS);
+      HistoryArt.surface(c,'pasture',sx,sy,TS,TS,col*TS-sx,row*TS-sy,.76);
       HistoryArt.terrain(c,sx,sy,TS,seed);
       if(seed%19===0)HistoryArt.draw(c,'reeds',sx+7,sy+8,18,23,{alpha:.55});
       // dappled light patches
@@ -1619,7 +1632,7 @@ function drawTile(c,t,sx,sy,col,row){
       break;}
     case CO:{
       // Cotton field: soil rows + white bolls with shadow
-      c.fillStyle='#4a3520';c.fillRect(sx,sy,TS,TS);
+      c.fillStyle='#4a3520';c.fillRect(sx,sy,TS,TS);HistoryArt.surface(c,'clay',sx,sy,TS,TS,col*TS-sx,row*TS-sy,.65);
       c.fillStyle='#3a2818';for(let i=0;i<4;i++)c.fillRect(sx+i*10+2,sy,3,TS);
       for(let i=0;i<4;i++){
         const bx=sx+i*10+5, by=sy+8+((i*7+seed)%6);
@@ -1630,7 +1643,7 @@ function drawTile(c,t,sx,sy,col,row){
       }
       break;}
     case FD:{
-      c.fillStyle='#4a3520';c.fillRect(sx,sy,TS,TS);
+      c.fillStyle='#4a3520';c.fillRect(sx,sy,TS,TS);HistoryArt.surface(c,'clay',sx,sy,TS,TS,col*TS-sx,row*TS-sy,.65);
       if(HistoryArt.draw(c,'reeds',sx+6,sy+4,TS-12,TS-4))break;
       c.fillStyle='#2e5010';for(let i=0;i<4;i++)c.fillRect(sx+i*10+3,sy+4,3,TS-8);
       c.fillStyle='#3a6614';for(let i=0;i<4;i++)c.fillRect(sx+i*10+2,sy+4,2,4);
@@ -1639,7 +1652,7 @@ function drawTile(c,t,sx,sy,col,row){
       // Path: warm sandy gradient + pebbles + edge shading
       const g=c.createLinearGradient(sx,sy,sx,sy+TS);
       g.addColorStop(0,'#c2aa7b');g.addColorStop(.55,'#ad925f');g.addColorStop(1,'#9b8055');
-      c.fillStyle=g;c.fillRect(sx,sy,TS,TS);
+      c.fillStyle=g;c.fillRect(sx,sy,TS,TS);HistoryArt.surface(c,'clay',sx,sy,TS,TS,col*TS-sx,row*TS-sy,.55);
       c.fillStyle='rgba(90,60,20,0.15)';
       c.fillRect(sx,sy,TS,2);c.fillRect(sx,sy,2,TS);
       // pebbles
@@ -1664,17 +1677,17 @@ function drawTile(c,t,sx,sy,col,row){
       // Water: layered waves + shimmer
       const water=c.createLinearGradient(sx,sy,sx,sy+TS);
       water.addColorStop(0,'#21495e');water.addColorStop(1,'#18667c');
-      c.fillStyle=water;c.fillRect(sx,sy,TS,TS);
+      c.fillStyle=water;c.fillRect(sx,sy,TS,TS);HistoryArt.surface(c,'water',sx,sy,TS,TS,col*TS-sx,row*TS-sy,.8);
       const w=Math.sin(tick*0.04+col*0.8+row*0.5)*3;
       const w2=Math.cos(tick*0.05+col*0.6)*2;
-      c.fillStyle='#326e83';c.fillRect(sx,sy+12+w,TS,6);
-      c.fillStyle='#4e9aab';c.fillRect(sx,sy+24+w2,TS,3);
+      c.fillStyle='rgba(50,110,131,.35)';c.fillRect(sx,sy+12+w,TS,3);
+      c.fillStyle='rgba(78,154,171,.27)';c.fillRect(sx,sy+24+w2,TS,2);
       c.fillStyle='rgba(150,210,255,0.35)';c.fillRect(sx+4,sy+6+w,TS-16,2);
       c.fillStyle='rgba(200,235,255,0.5)';c.fillRect(sx+TS-14,sy+18+w2,8,1);
       break;}
     case TR:{
       // Illustrated, shadowed tree sprites; original geometry remains the collision surface.
-      c.fillStyle=TBASE[GR];c.fillRect(sx,sy,TS,TS);
+      c.fillStyle=TBASE[GR];c.fillRect(sx,sy,TS,TS);HistoryArt.surface(c,'forest',sx,sy,TS,TS,col*TS-sx,row*TS-sy,.7);
       HistoryArt.terrain(c,sx,sy,TS,seed);
       HistoryArt.shadow(c,sx+TS/2,sy+TS-3,TS*.6,TS*.24,.35);
       if(HistoryArt.draw(c,seed%4===0?'cypress':'oak',sx-4,sy-8,TS+8,TS+8))break;
@@ -1702,7 +1715,7 @@ function drawTile(c,t,sx,sy,col,row){
       break;}
     case HO:{
       // House/cabin: authentic-looking, readable artwork.
-      c.fillStyle=TBASE[GR];c.fillRect(sx,sy,TS,TS);
+      c.fillStyle=TBASE[GR];c.fillRect(sx,sy,TS,TS);HistoryArt.surface(c,'forest',sx,sy,TS,TS,col*TS-sx,row*TS-sy,.7);
       if(HistoryArt.draw(c,'cabin',sx-3,sy-3,TS+6,TS+4))break;
       c.fillStyle='#9e2020';c.fillRect(sx+4,sy+18,TS-8,TS-18);
       c.fillStyle='rgba(0,0,0,0.2)';c.fillRect(sx+4,sy+18,TS-8,3);
@@ -1820,7 +1833,7 @@ function drawPlayer(c,sx,sy){
   c.fillStyle='rgba(0,0,0,0.4)';c.beginPath();c.ellipse(sx+lean,sy+18,15,5,0,0,Math.PI*2);c.fill();
 
   // Original historical avatar with directional illustrated frames and a subtle grounded gait.
-  if(tier===0&&HistoryArt.draw(c,['back','right','front','left'][pfacing],sx-18+lean,sy-39+bob,36,65)){
+  if(tier===0&&HistoryArt.walk(c,['back','right','front','left'][pfacing],sx-18+lean,sy-39+bob,36,65,pmoving?tick*.28:0)){
     HistoryArt.ring(c,sx,sy+19,17,'#e4bf65',tick);
     c.save();c.font='bold 10px Arial,sans-serif';c.textAlign='center';c.lineWidth=3;c.strokeStyle='#111';
     c.strokeText('YOU',sx,sy-46+bob);c.fillStyle='#ffdf85';c.fillText('YOU',sx,sy-46+bob);c.restore();return;
@@ -2566,6 +2579,7 @@ function doGameOver(){
   document.getElementById('ov').style.display='flex';
 }
 function doWin(){
+  HistoryStudio.complete('Journey completed',ZONES.length);
   sfx('win');
   won=true;
   document.getElementById('ovtitle').textContent='🌟 FREEDOM!';
@@ -2662,6 +2676,6 @@ document.addEventListener('keydown', e=>{
   window.addEventListener('mouseup',   ()=>{ if(active) resetStick(); });
 })();
 </script>
-<script>HistoryPlay.configure({title:'Freedom Quest',active:()=>document.getElementById('game').style.display==='flex'&&!gameOver&&!won&&!dlgOpen&&!quizOpen&&!transitioning,controls:[['WASD / arrows','Move'],['Space / Z','Sword'],['E / Enter','Talk'],['X','Take'],['M','Map'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>ku(k));},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
+<script>HistoryStudio.resumeButton(document.querySelector('#title .sbtn'),startGame);HistoryPlay.configure({title:'Freedom Quest',active:()=>document.getElementById('game').style.display==='flex'&&!gameOver&&!won&&!dlgOpen&&!quizOpen&&!transitioning,controls:[['WASD / arrows','Move'],['Space / Z','Sword'],['E / Enter','Talk'],['X','Take'],['M','Map'],['Escape','Pause or resume']],clearInput:()=>{Object.keys(keys).forEach(k=>ku(k));},pauseAudio:()=>{if(AC?.state==='running')AC.suspend().catch(()=>{});},resumeAudio:()=>{if(AC?.state==='suspended')AC.resume().catch(()=>{});}});</script>
 </body>
 </html>
