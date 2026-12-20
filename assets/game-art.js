@@ -59,6 +59,19 @@
   const path=location.pathname;
   if(/charles_ball|freedom_quest/.test(path))load('adventure','adventure-sprites.webp',adventure,1262,1246);
   if(/miles_to_go|parrish_street/.test(path))load('street','street-sprites.webp',street,1261,1247);
+  const materialNames=['forest','leaf','water','cane','asphalt','gravel','pasture','clay','sidewalk','brick','cobble','wood'];
+  const materials={};materialNames.forEach((name,i)=>materials['material-'+name]=[(i%4)*362+2,Math.floor(i/4)*362+2,358,358]);
+  if(/charles_ball|freedom_quest|miles_to_go|parrish_street/.test(path))load('materials','studio-materials.webp',materials,1448,1086);
+  const patterns=new WeakMap();
+  // World-space texture, repeated without re-decoding or stretching a tiny source tile.
+  function surface(c,name,x,y,w,h,offsetX=0,offsetY=0,alpha=.7){
+    const tile=sprites['material-'+name];if(!tile||!(w>0&&h>0))return false;
+    let cache=patterns.get(c);if(!cache){cache={};patterns.set(c,cache)}
+    const pat=cache[name]||(cache[name]=c.createPattern(tile,'repeat'));if(!pat)return false;
+    c.save();c.globalAlpha*=alpha;c.fillStyle=pat;
+    const ox=((offsetX%tile.width)+tile.width)%tile.width,oy=((offsetY%tile.height)+tile.height)%tile.height;
+    c.translate(-ox,-oy);c.fillRect(x+ox,y+oy,w,h);c.restore();return true;
+  }
   function draw(c,name,x,y,w,h,opt={}){
     const img=sprites[name]; if(!img || !c || !(w>0) || !(h>0))return false;
     c.save();
@@ -93,5 +106,41 @@
     c.globalAlpha=.65+.22*Math.sin(tick*.075);
     c.beginPath();c.ellipse(x,y,r,r*.39,0,0,Math.PI*2);c.stroke();c.restore();
   }
-  window.HistoryArt={draw,shadow,terrain,heroDir,ring,ready:name=>Boolean(sprites[name])};
+  // Anchored sprite gait: opposing upper/lower body movement, with no collision changes.
+  function walk(c,name,x,y,w,h,phase=0,opt={}){
+    const tile=sprites[name];if(!tile)return false;
+    if(!(w>0&&h>0))return false;
+    const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motion=phase&&!reduce?Math.sin(phase):0, stride=phase&&!reduce?Math.abs(Math.cos(phase)):0;
+    c.save();c.translate(x+w/2,y+h);c.rotate(motion*.026);
+    if(opt.flip)c.scale(-1,1);
+    // Render the upper body and feet independently, with a narrow shared seam.
+    if(phase&&!reduce){
+      const cut=Math.round(tile.height*.66),top=h*.66;
+      c.drawImage(tile,0,cut,tile.width,tile.height-cut,-w/2+motion*w*.025,-h+top-1,w,h-top+1);
+      c.drawImage(tile,0,0,tile.width,cut,-w/2-motion*w*.012,-h+stride*.5,w,top+1);
+    }else c.drawImage(tile,-w/2,-h,w,h);
+    c.restore();return true;
+  }
+  // Shared filmic grade. Keeps alert/interaction text in the native renderers crisp.
+  function finish(c,w,h,tick,mode){
+    if(!(w>0&&h>0))return;
+    c.save();
+    const g=c.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,mode==='night'?'rgba(40,87,102,.12)':'rgba(31,92,92,.075)');
+    g.addColorStop(.5,'rgba(0,0,0,0)');
+    g.addColorStop(1,mode==='tech'?'rgba(112,86,137,.07)':'rgba(220,172,102,.06)');
+    c.fillStyle=g;c.fillRect(0,0,w,h);
+    // Light, stable atmospheric motes; independent of world, movement and score.
+    const reduced=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const t=reduced?0:tick;
+    for(let i=0;i<22;i++){
+      const x=((i*173+t*.016*(1+i%3))%w+w)%w,y=((i*113-t*.008*(1+i%2))%h+h)%h;
+      const a=.08+(Math.sin(i*2+t*.025)+1)*.035;
+      c.fillStyle=mode==='night'?'rgba(174,215,190,'+a+')':'rgba(240,223,181,'+a+')';
+      c.fillRect(x,y,i%4===0?1.7:1,1);
+    }
+    c.restore();
+  }
+  window.HistoryArt={draw,walk,finish,surface,shadow,terrain,heroDir,ring,ready:name=>Boolean(sprites[name])};
 })();

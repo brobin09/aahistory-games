@@ -18,12 +18,12 @@
   function resume(){
     if(!paused)return;paused=false;
     overlay.hidden=true;document.body.classList.remove('history-paused');
-    config.clearInput?.();config.resumeAudio?.();sync();
+    config.clearInput?.();config.resumeAudio?.();window.HistoryStudio?.pauseAtmosphere(false);sync();
     if(previousFocus&&previousFocus.isConnected)previousFocus.focus();else button.focus();
   }
   function pause(){
     if(paused||!active())return;
-    paused=true;previousFocus=document.activeElement;config.clearInput?.();config.pauseAudio?.();
+    paused=true;previousFocus=document.activeElement;config.clearInput?.();config.pauseAudio?.();window.HistoryStudio?.pauseAtmosphere(true);
     document.body.classList.add('history-paused');overlay.hidden=false;sync();
     overlay.querySelector('button').focus();
   }
@@ -42,7 +42,7 @@
     box.appendChild(list);
     const go=el('button','resume-game','Resume game');go.type='button';go.onclick=resume;box.appendChild(go);
     const back=el('a','pause-library','Return to game library');back.href='index.html';
-    back.onclick=e=>{if(!confirm('Leave this game? Any progress that is not saved by the game will be lost.'))e.preventDefault();};box.appendChild(back);
+    back.onclick=e=>{if(!confirm('Return to the library? You can continue from the last checkpoint; any play since that checkpoint may be lost.'))e.preventDefault();};box.appendChild(back);
     document.body.appendChild(overlay);
     // Capture controls while paused so a movement or attack cannot fire underneath the menu.
     window.addEventListener('keydown',e=>{

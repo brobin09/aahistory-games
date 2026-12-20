@@ -153,6 +153,8 @@ h1 .sign{display:inline-block;background:var(--ink);color:var(--paper);padding:.
 button:focus-visible{outline:3px solid var(--mimeo);outline-offset:2px}
 </style>
 <link rel="stylesheet" href="assets/visual-upgrade.css">
+<link rel="stylesheet" href="assets/studio.css">
+<script src="assets/studio.js"></script>
 <script src="assets/play-core.js"></script>
 </head>
 <body class="paper-game sit-game">
@@ -168,15 +170,16 @@ button:focus-visible{outline:3px solid var(--mimeo);outline-offset:2px}
 
 <!-- INTRO -->
 <div class="overlay" id="intro">
-  <div class="panel card introcopy">
+  <div class="panel card introcopy studio-intro">
     <a class="library-link" href="index.html">← All games</a>
+    <div class="studio-intro-kicker">Durham · Spring 1960 · Strategy</div>
     <span class="stamp">CONFIDENTIAL</span>
-    <h2>Orientation Briefing</h2>
+    <h2>Sit Down</h2>
     <div class="flag">MIMEOGRAPHED &mdash; DO NOT POST ON CAMPUS BULLETIN BOARDS</div>
     <p>It is February 1960. Three years ago, seven young people sat down at the Royal Ice Cream parlor and were arrested for it. Last week, Greensboro students sat down at a lunch counter and would not leave. The moment has arrived in Durham.</p>
     <p>You chair the coordinating committee. You have <strong>fourteen weeks</strong> before the semester ends. Break the merchants' resolve before the calendar breaks your campaign.</p>
     <p>Discipline is not a slogan. It is the strategy. Train your people. Mind the bail fund. Keep Hayti behind you. And know your volunteers by name — you will be spending their courage.</p>
-    <button class="bigbtn" onclick="startGame()">Call the First Meeting</button>
+    <button class="bigbtn" onclick="startGame()">Begin the campaign</button>
   </div>
 </div>
 
@@ -217,6 +220,13 @@ button:focus-visible{outline:3px solid var(--mimeo);outline-offset:2px}
     <span>Fill in assignments and carry the sheet to Friday mass meeting.</span>
     <span>UNASSIGNED: <span class="pool" id="poolLeft">18</span></span>
   </div>
+  <div class="studio-plan-tools" role="group" aria-label="Assignment plans">
+    <button onclick="assignPlan('organize')">Train &amp; organize</button>
+    <button onclick="assignPlan('pressure')">Apply pressure</button>
+    <button onclick="assignPlan('sustain')">Sustain campaign</button>
+    <button onclick="assignPlan('clear')">Clear plan</button>
+  </div>
+  <div class="studio-plan-preview" id="planPreview" aria-live="polite"></div>
   <div id="actions"></div>
   <div class="gambit" id="gambitBox">
     <div class="gname">&#9733; Jail, No Bail &#9733;</div>
@@ -493,6 +503,17 @@ function bump(id,d){
   assign[id]=Math.max(0,assign[id]+d);
   refresh();
 }
+function assignPlan(kind){
+  if(S.over)return;
+  const n=ready().length;
+  const plans={organize:{train:.5,canvass:.28,fund:.22},pressure:{sitin:.5,picket:.35,fund:.15},sustain:{fund:.40,canvass:.35,picket:.15,train:.10}};
+  Object.keys(assign).forEach(k=>assign[k]=0);
+  if(plans[kind]){
+    const list=Object.entries(plans[kind]);let assigned=0;
+    list.forEach(([k,v],i)=>{assign[k]=i===list.length-1?n-assigned:Math.floor(n*v);assigned+=assign[k]});
+  }
+  sfx.click();refresh();
+}
 function totalAssigned(){return Object.values(assign).reduce((a,b)=>a+b,0)}
 function toggleGambit(){
   if(S.gambitUsed)return;
@@ -525,6 +546,9 @@ function refresh(){
   document.getElementById('mVol').style.width=(r/18*100)+'%';
   ACTIONS.forEach(a=>{const n=document.getElementById('n_'+a.id);if(n)n.textContent=assign[a.id]});
   document.getElementById('poolLeft').textContent=r-totalAssigned();
+  const trained=ready().filter(v=>v.trained).length, team=Math.min(assign.sitin,r);
+  const trainedTeam=Math.min(team,trained);
+  document.getElementById('planPreview').textContent=team?trainedTeam+' of '+team+' sit-in volunteers trained in nonviolence · '+(r-totalAssigned())+' unassigned.':trained+' trained volunteers available · '+(r-totalAssigned())+' unassigned.';
   const gb=document.getElementById('gambitBtn');
   gb.disabled=S.gambitUsed||S.week<5;
   if(S.gambitUsed){gb.textContent='GAMBIT SPENT';gb.classList.remove('armed')}
@@ -539,7 +563,9 @@ function clamp(){
   const keys=Object.keys(assign);
   while(over>0){for(const k of keys){if(assign[k]>0&&over>0){assign[k]--;over--}}}
 }
+let studioBulletin=[];
 function log(msg,cls){
+  studioBulletin.push({msg,cls});
   const d=document.createElement('div');
   d.className='entry'+(cls?' '+cls:'');d.innerHTML=msg;
   const box=document.getElementById('log');box.insertBefore(d,box.firstChild);
@@ -558,6 +584,7 @@ function payBail(n){
 let weekNews=null;
 function runWeek(){
   if(S.over)return;
+  saveWeek();
   sfx.click();
   weekNews={head:null,deck:'',stories:[],weight:0};
   const wk=S.week;
@@ -726,6 +753,7 @@ function closePaper(){
   refresh();
   maybeCrisisQueue();
   maybeDoc();
+  saveReadyWeek();
 }
 
 /* =============== CRISIS FLOW (fires at start of a week if last week had sit-ins) =============== */
@@ -752,7 +780,7 @@ function showCrisis(c){
       const r=opt.f(S,ts);
       if(r.x)r.x();
       log(`<span class="headline">CRISIS:</span> ${r.msg}`,r.good?'good':'bad');
-      refresh();
+      refresh();saveReadyWeek();
     };
     ch.appendChild(b);
   });
@@ -774,7 +802,7 @@ function maybeDoc(){
         document.getElementById('docOverlay').classList.add('hidden');
         if(i===d.correct){d.bf(S);sfx.good();log(`<span class="headline">FROM THE FILE CABINET:</span> ${d.bonus}`,'good')}
         else{log(`The committee debates the document late into the evening and moves on, a little wiser and a little tired.`)}
-        refresh();
+        refresh();saveReadyWeek();
       };
       ch.appendChild(b);
     });
@@ -800,6 +828,7 @@ function reportCard(won){
   </div>`;
 }
 function win(){
+  HistoryStudio.complete('Counters opened · Week '+S.week,S.maxWeek);
   S.over=true;refresh();sfx.good();
   document.getElementById('endTitle').textContent='The Counters Open';
   document.getElementById('endTitle').className='endtitle win';
@@ -822,12 +851,28 @@ function lose(msg){
 }
 
 /* =============== START =============== */
+function saveWeek(){
+  HistoryStudio.checkpoint({state:S,roster:ROSTER,assign,crises:crisisDeck.map(c=>CRISES.indexOf(c)),bulletin:studioBulletin,hadSitins},'Week '+S.week+' of '+S.maxWeek,S.week,S.maxWeek);
+}
+function saveReadyWeek(){
+  if(S.over||['npOverlay','docOverlay','crisisOverlay','endOverlay'].some(id=>!document.getElementById(id).classList.contains('hidden')))return;
+  saveWeek();
+}
+function restoreWeek(d){
+  if(!d.state||!Number.isInteger(d.state.week)||d.state.week<1||d.state.week>14)return;
+  Object.assign(S,d.state);d.roster.forEach((v,i)=>Object.assign(ROSTER[i],v));Object.assign(assign,d.assign);
+  crisisDeck=d.crises.map(i=>CRISES[i]).filter(Boolean);hadSitins=d.hadSitins;
+  studioBulletin=[];document.getElementById('log').innerHTML='';
+  (d.bulletin||[]).forEach(e=>log(e.msg,e.cls));
+  document.getElementById('intro').classList.add('hidden');buildActions();refresh();saveReadyWeek();
+}
 function startGame(){
   sfx.click();
   document.getElementById('intro').classList.add('hidden');
-  refresh();
+  refresh();saveWeek();
 }
 buildActions();buildRoster();refresh();
+HistoryStudio.resumeButton(document.querySelector('#intro .bigbtn'),restoreWeek);
 </script>
 </body>
 </html>
